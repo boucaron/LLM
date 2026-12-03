@@ -1,6 +1,6 @@
 # LLM — Local LLM Experiments
 
-A collection of practical local LLM experiments: benchmarking GGUF models with `llama.cpp`, reusable benchmark scripts, server configurations, one-shot HTML generation experiments, a practical study of context engineering for LLM agents, and a design spec for a harness-side agent progress-reporting tool.
+A collection of practical local LLM experiments: benchmarking GGUF models with `llama.cpp`, reusable benchmark scripts, server configurations, one-shot HTML generation experiments, a practical study of context engineering for LLM agents, a small library of quick prompts for agent sessions, and a design spec for a harness-side agent progress-reporting tool.
 
 The focus is on **practical usability** of local models (inference speed, memory/VRAM usage, thermal behavior) rather than model quality comparisons.
 
@@ -17,6 +17,7 @@ The focus is on **practical usability** of local models (inference speed, memory
 ├── rtx5060ti-qwen3.8-27b-dflash2-speculative-decoding.md
 ├── context-engineering-practical-experiments.md
 ├── context-engineering-primitives.md
+├── pi-quick-prompts.md
 ├── agent-progress.md
 ├── llamacpp/
 │   └── model.ini
@@ -123,6 +124,30 @@ model with stale, contradictory or wrong turns), then **size**, then **performan
 Local inference throughout — it POSTs to a `llama.cpp` OpenAI-compatible server
 (`/v1/chat/completions`, SSE streaming), with an *OpenAI mode* toggle for plain OpenAI-compatible
 backends (vLLM, LM Studio, LiteLLM). TypeScript, Vitest suite, no UI framework, 0BSD like this repo.
+
+## Agent practice
+
+### [Pi — Quick Prompts Library](pi-quick-prompts.md)
+The short, copy-paste prompts I actually use day to day with my coding agent (**Pi**), grouped by intent.
+They are the operational counterpart of the [context engineering notes](context-engineering-practical-experiments.md):
+not a new mechanism, just a few small, reusable instructions that keep a session cheap to continue, to audit and to talk to.
+
+Three families of prompts:
+
+- **Context preservation & handoff** — the `you are out of context` prompt and its variants: write what is done and what
+  remains in the appropriate file, do nothing else (no babble, no side job), then emit the short prompt that resumes the job
+  in the next session. Variants: **standard**, **git protection** (do not commit the handoff/progress file),
+  **minimal handoff** (compress the output to the minimal set of information, so the next session has less to read)
+- **Progress tracking & recovery** — `Stop !` and get a short, synthetic table of what is done and what remains; and the
+  recovery variant used when a session did not finish correctly (check what happened, what is done, what remains, then table)
+- **Communication & interaction** — `Plain english, self context, self content and recommendation`, plus the variant where
+  the agent asks **one question at a time** and waits for the answer
+
+> These prompts are not features, they are habits: the handoff ones only work because the agent is expected to persist state
+> in files first (see **task checkpointing / state handoff** in
+> [context-engineering-practical-experiments.md](context-engineering-practical-experiments.md)), and the progress prompts are the
+> prompt-level equivalent of the [agent progress reporting](agent-progress.md) tool — one asks for the table ad hoc, the other
+> lets the harness maintain it.
 
 ## Agent harness design
 
