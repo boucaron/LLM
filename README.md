@@ -1,6 +1,6 @@
 # LLM — Local LLM Experiments
 
-A collection of practical local LLM experiments: benchmarking GGUF models with `llama.cpp`, reusable benchmark scripts, server configurations, one-shot HTML generation experiments, a practical study of context engineering for LLM agents, a small library of quick prompts for agent sessions, and a design spec for a harness-side agent progress-reporting tool.
+A collection of practical local LLM experiments: benchmarking GGUF models with `llama.cpp`, reusable benchmark scripts, server configurations, one-shot HTML generation experiments, a practical study of context engineering for LLM agents — plus two small companion apps (ScopedChat / ScopedChat2) that make the context-projection idea concrete — a small library of quick prompts for agent sessions, and a design spec for a harness-side agent progress-reporting tool.
 
 The focus is on **practical usability** of local models (inference speed, memory/VRAM usage, thermal behavior) rather than model quality comparisons.
 
@@ -33,6 +33,7 @@ Practical local LLM performance on a fanless MacBook Air M4 (24 GB unified memor
 Tests of recent GGUF models (Gemma 4 26B A4B, Qwen 3.x, LFM, Prism Bonsai, Ornith, GLM…) under sustained operation, with attention to thermal throttling, memory usage, and quantized KV cache.
 
 > Note: my daily driver on the Mac is [Tiel-Coder-35B-A3B-UD-IQ3-XXS](macbook-air-m4-local-llm-benchmark.md#tiel-coder-35b-a3b-gguf), a coding-tuned model running at ~26 t/s with a 120K context. It is a re-quantization of Ornith 1.5 35B A3B (Unsloth dynamic imatrix) with improvements for coding work and multi-turn conversations. It really pushes the memory envelope of the 24 GB MacBook Air — you need to be very lean on the remaining memory to run it.
+> Update 5/12/2026: the daily driver under test is *Qwen4-35B-A3B-Unsloth-IQ3-XXS*, still early stage, waiting for new quants and optimized versions for coding. Similar throughput, more capable, more memory usage, the 24GB barely fits. It is more a 55B model with the 20B N-Gram on the disk than a 35B model.
 
 ### [RTX 5060 Ti — 16 GB](rtx5060ti-local-llm-benchmark.md)
 Practical local LLM performance on a dedicated 16 GB GPU.
@@ -52,22 +53,13 @@ Focused study of Qwen 3.8 27B (GSQ RCO `IQ3_XXS`) with a DFlash2 draft model (DF
 Highlights: ~60–65 t/s at 32K–64K, a ~60 t/s burst at 128K dropping to ~40 t/s as the context fills, and a drop to ~23 t/s at 162K where the combined dedicated + shared GPU memory footprint (~16.7 GB) exceeds the card's 16 GB VRAM and offloading becomes the dominant bottleneck.
 
 
-## RTX 5060 Ti — Qwen 3.8 Flash Next with Strata
+### RTX 5060 Ti — Qwen 3.8 Flash Next with Strata
 
 > **Last updated: 02/10/2026** — Running Qwen 3.8 Flash Next with the ISTA-DASLAB GQS RCO `IQ3_XXS` quantization on my RTX 5060 Ti, this has become my new daily driver. Thanks to Strata by Niko1221 ([GitHub repository](https://github.com/Niko1221/Strata)), I’m achieving around **60 tokens/s at 128K context**, with peaks of up to **85 tokens/s** on my 64 GB PC. I also managed to reach **200K context using 4-bit quantization**, with similar performance.
 
-## RTX 5070 Ti — Qwen 3.8 Flash Next with Strata
+### RTX 5070 Ti — Qwen 3.8 Flash Next with Strata
 
-> **Last updated: 11/11/2026** — I upgraded the GPU in my daily driver to an RTX 5070 Ti, keeping the same system memory capacity. With roughly twice the compute performance and memory bandwidth, I’m still running Qwen 3.8 Flash Next with `IQ3_XXS GSQ RCO` quantization, powered by Strata, an excellent inference engine. The context size is now at 256K.
-
-**Another significant step forward!**
-
-**Highlights:**
-- Around **100 tokens/s at 256K context**
-- Peak performance of up to **150 tokens/s**
-
-Strata continues to deliver excellent inference performance, making this upgrade a worthwhile improvement for my daily local LLM setup.
-
+> **Last updated: 11/11/2026** — I upgraded the GPU in my daily driver to an RTX 5070 Ti, keeping the same system memory capacity. With roughly twice the compute performance and memory bandwidth, I’m still running Qwen 3.8 Flash Next with `IQ3_XXS GSQ RCO` quantization, powered by Strata, an excellent inference engine. The context size is now at 256K — **around 100 tokens/s at 256K context, with peaks up to 150 tokens/s**. Strata continues to deliver excellent inference performance, making this upgrade a worthwhile improvement for my daily local LLM setup.
 
 ## Context engineering
 
@@ -103,12 +95,13 @@ is context, recursion limits (depth and call budgets), and exposing the primitiv
 LLM as ordinary tool calls — with a note on how the projection must respect
 message/tool-call/tool-result structure to stay provider-compatible.
 
-### [ScopedChat](https://github.com/boucaron/ScopedChat) — a small POC: the context as a curatable artifact
-A tiny Vue 3 + Vite proof-of-concept I built to make the ideas above concrete: a chat app where the
+### ScopedChat — a small POC: the context as a curatable artifact
+
+A tiny Vue 3 + Vite proof-of-concept ([repository](https://github.com/boucaron/ScopedChat)) making the ideas above concrete: a chat app where the
 items of a session can be **removed from — and restored to — the model's context without ever being
 deleted from the session**, i.e. the working context as an explicit, mutable **projection** of an
 immutable history (the same shape as the [context primitives](context-engineering-primitives.md) draft
-above, with the user as the curator).
+below, with the user as the curator).
 
 Three operations on that projection:
 
@@ -124,6 +117,22 @@ model with stale, contradictory or wrong turns), then **size**, then **performan
 Local inference throughout — it POSTs to a `llama.cpp` OpenAI-compatible server
 (`/v1/chat/completions`, SSE streaming), with an *OpenAI mode* toggle for plain OpenAI-compatible
 backends (vLLM, LM Studio, LiteLLM). TypeScript, Vitest suite, no UI framework, 0BSD like this repo.
+
+### ScopedChat2 — the polished continuation: Quasar UI, Vditor Markdown
+
+A more polished version of ScopedChat ([repository](https://github.com/boucaron/ScopedChat2)) — currently **experimental** in status (stable, well-tested domain layer; the UI and integrations may still move).
+
+The original ScopedChat is its stable **domain layer**: same session model,
+`buildMessages`, fork/modify/remove-restore logic, and the Vitest suite. ScopedChat2 keeps that untouched
+and makes the projection tangible with:
+
+- **Quasar** (used as a library, native elements skinned with `q-*` classes) for a friendlier UI, including dark mode
+- **[Vditor](https://github.com/Vanessa219/vditor)** as a real Markdown editor for the composer, inline edits, and read-only message rendering
+- **Streaming thinking tokens** with a show/hide toggle, and a selectable thinking level (`off / low / medium / high`, mapped to `reasoning_effort` or llama.cpp's `thinking_budget`)
+- **9 languages** (en, de, es, fr, ja, ko, pt-BR, ru, zh-CN), local-first sessions in `localStorage` with JSON import/export
+
+Same local-inference stance as the original: any OpenAI-compatible endpoint, loopback or LAN, with loopback
+endpoints routed through Vite's dev proxy so no CORS is needed. TypeScript, Vitest suite, 0BSD.
 
 ## Agent practice
 
@@ -174,7 +183,7 @@ Key points of the spec:
 ## Benchmark scripts
 
 ### `scripts/`
-Self-contained bash benchmark scripts for the **MacBook Air M4** run, one per model. They are not portable to Linux/Windows — memory and swap measurement relies on macOS-specific commands (`sysctl vm.swapusage`, `memory_pressure`, `vm_stat`). Each script:
+Self-contained bash benchmark scripts for the **MacBook Air M4** run, one per model. They are not portable to Linux/Windows — memory and swap measurement relies on macOS-specific commands (`sysctl vm.swapusage`, `memory_pressure`, `vm_stat`).
 
 All scripts are thin wrappers around the shared runner **`bench.sh`**: each one execs `bench.sh <name>`, and the per-model settings (model GGUF name, `llama-server` flags, optional binary path) live in **`scripts/configs/<name>.sh`**. Benchmarks can also be run directly with `./bench.sh <config>` (run with no argument to list the available configs).
 
@@ -216,10 +225,6 @@ Running `cd scripts && python context_gen.py` regenerates all four `context-*.tx
 
 The `JBDRAFT*` profiles are the configurations used in the [DFlash2 speculative decoding report](rtx5060ti-qwen3.8-27b-dflash2-speculative-decoding.md) (`JBDRAFTBig` is the verbatim config quoted there).
 
-## License
-
-Released under the [0BSD (Zero-clause BSD) license](LICENSE): use, copy, modify, and/or distribute for any purpose, with no conditions and no warranty.
-
 ## One-shot generation experiments
 
 ### `games/`
@@ -239,3 +244,7 @@ Single-page HTML experiments:
 - `pagodascene.html` — a Three.js scene: orbital camera around a pagoda at daytime, green ground, trees
 
 See [others/README.md](others/README.md) for the prompts used.
+
+## License
+
+Released under the [0BSD (Zero-clause BSD) license](LICENSE): use, copy, modify, and/or distribute for any purpose, with no conditions and no warranty.
