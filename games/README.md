@@ -18,3 +18,9 @@ make a single page html implementing the breakout game, using 90's neon colors, 
 Prompt 3:
 make a single page html implementing the snake game, using 90's neon colors, make it simple and slick, generate everything in a single page html
 
+---
+
+## Qwen3.8-Flash-Next games
+
+The games in `Qwen3.8-Flash-Next/` (`micromachines.html`, `neonpinball.html`, `neontetris.html`) were generated the same one-shot way, but with **Qwen 3.8 Flash Next** (ISTA-DASLab GSQ RCO `IQ3_XXS`) served through **Strata** (by Niko1221, [GitHub repository](https://github.com/Niko1221/Strata)) instead of `llama-server`. The Strata configuration lives outside this repository; see the Flash Next sections of the parent [README](../README.md) for the hardware and throughput notes.
+

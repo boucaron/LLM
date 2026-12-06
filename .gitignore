@@ -1,2 +1,3 @@
 scripts/context-*.txt
 scripts/results/
+llamacpp/*.local.ini

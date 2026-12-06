@@ -20,9 +20,18 @@ The focus is on **practical usability** of local models (inference speed, memory
 ├── pi-quick-prompts.md
 ├── agent-progress.md
 ├── llamacpp/
-│   └── model.ini
+│   ├── model.ini        # llama-server profiles (hard-coded paths — see relocate.sh)
+│   ├── relocate.sh      # rewrites the model paths for another machine
+│   └── README.md
 ├── scripts/
+│   ├── bench.sh         # shared benchmark runner
+│   ├── configs/         # per-model settings (one .sh per model)
+│   ├── *.sh             # thin per-model wrappers
+│   └── context_gen.py   # regenerates the long context-*.txt prompts
 ├── games/
+│   ├── *.html           # Qwen 3.8 27B one-shot games
+│   ├── Qwen3.8-Flash-Next/  # Qwen 3.8 Flash Next one-shot games
+│   └── README.md
 └── others/
 ```
 
@@ -55,7 +64,7 @@ Highlights: ~60–65 t/s at 32K–64K, a ~60 t/s burst at 128K dropping to ~40 t
 
 ### RTX 5060 Ti — Qwen 3.8 Flash Next with Strata
 
-> **Last updated: 02/10/2026** — Running Qwen 3.8 Flash Next with the ISTA-DASLAB GQS RCO `IQ3_XXS` quantization on my RTX 5060 Ti, this has become my new daily driver. Thanks to Strata by Niko1221 ([GitHub repository](https://github.com/Niko1221/Strata)), I’m achieving around **60 tokens/s at 128K context**, with peaks of up to **85 tokens/s** on my 64 GB PC. I also managed to reach **200K context using 4-bit quantization**, with similar performance.
+> **Last updated: 02/10/2026** — Running Qwen 3.8 Flash Next with the ISTA-DASLAB GQS RCO `IQ3_XXS` quantization on my RTX 5060 Ti, this has become my new daily driver. Thanks to Strata by Niko1221 ([GitHub repository](https://github.com/Niko1221/Strata)), I’m achieving around **60 tokens/s at 128K context**, with peaks of up to **85 tokens/s** on my 64 GB PC. I also managed to reach **200K context using 4-bit quantization**, with similar performance. The Strata configuration itself lives outside this repository (it is not a `llama-server` profile); see `games/Qwen3.8-Flash-Next/README.md` for the one-shot games it generated.
 
 ### RTX 5070 Ti — Qwen 3.8 Flash Next with Strata
 
@@ -234,6 +243,13 @@ Single-page HTML games generated in one shot with Qwen 3.8 27B — a '90s neon a
 - `neontetris.html` — Tetris
 - `neonbreakout.html` — Breakout
 - `neonsnake.html` — Snake
+
+And in `games/Qwen3.8-Flash-Next/`, the same one-shot approach run with Qwen 3.8 Flash Next
+(ISTA-DASLab GSQ RCO `IQ3_XXS`) via Strata:
+
+- `micromachines.html` — Micromachines
+- `neonpinball.html` — Pinball
+- `neontetris.html` — Tetris (Flash Next variant)
 
 See [games/README.md](games/README.md) for the exact prompts and server flags used.
 
