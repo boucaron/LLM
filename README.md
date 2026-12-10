@@ -11,7 +11,9 @@ The focus is on **practical usability** of local models (inference speed, memory
 
 **TL;DR:** Benchmarked 20+ GGUF models (7B–35B, dense and MoE) with `llama.cpp` on an RTX 5060 Ti 16 GB and a MacBook Air M4 24 GB: 25–35B MoE models run at **80–105 t/s fully in VRAM** at aggressive quantization, **~137 t/s with MTP**, and **100K–256K context** is possible via Q4 KV-cache + MoE CPU offloading. A 16 GB GPU is a genuinely practical local-LLM machine. On the agent side: a 348-line `context` tool let the model **prune the 533k-token session that built it down to 15%** — eviction, search over dropped material, and restore, reversible, no side storage, on an M4 with a 120k local context — with the llama.cpp cache cost measured from the server log.
 
-Update 5/12/2026: the daily driver under test is Qwen4-35B-A3B-Unsloth-IQ3-XXS. Still early stage: waiting for new quants and optimized versions for coding. Throughput is similar to the previous daily drivers, capability is higher, memory usage is higher, and the 24 GB barely fits it. With the 20B N-Gram on disk, it behaves more like a 55B model than a 35B model. For everyday use I run Qwen4-35B-A3B-ISTA-IQ3_XXS instead: smaller, and as capable as the Unsloth variant.
+Update 5/12/2026: the daily driver under test is Qwen4-35B-A3B-Unsloth-IQ3-XXS. Still early stage: waiting for new quants and optimized versions for coding. Throughput is similar to the previous daily drivers, capability is higher, memory usage is higher, and the 24 GB barely fits it. With the 20B N-Gram on disk, it behaves more like a 55B model than a 35B model.
+
+Update 8/12/2026: for everyday use I run Qwen4-35B-A3B-ISTA-IQ3_XXS instead: smaller, and as capable as the Unsloth variant.
 
 ## Repository layout
 
