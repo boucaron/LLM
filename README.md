@@ -106,7 +106,7 @@ message/tool-call/tool-result structure to stay provider-compatible.
 
 ### [Context tool: from paper to implementation](context-primitives-vs-pi.md)
 
-The primitives draft meets a real harness. Three linked documents trace the whole arc, ending in shipped, measured code on the pi agent ([`me/context-projection-tool` branch](https://github.com/boucaron/pi/tree/me/context-projection-tool) of my [pi fork](https://github.com/boucaron/pi)):
+The primitives draft meets a real harness. Three linked documents trace the whole arc, ending in shipped, measured code on the pi agent — tag [`context-projection-tool-2026-12`](https://github.com/boucaron/pi/tree/context-projection-tool-2026-12) on the [`me/context-projection-tool` branch](https://github.com/boucaron/pi/tree/me/context-projection-tool) of my [pi fork](https://github.com/boucaron/pi):
 
 - **[The context primitives paper, against pi's implementation](context-primitives-vs-pi.md)** — section-by-section comparison of the draft's primitives against what pi actually built: what is covered, where pi is better (reversible eviction by id, provider-validity rules, cost accounting per edit), what is dropped (`mark`/`deleteMarked`, map/reduce), and what the paper never considered (a size signal for the model, and search over dropped material).
 - **[The context tool timeline](context-tool-timeline.md)** — commit-by-commit record of the implementation: `list`/`omit`/`replace`, then the total token line, prune nudge and `search`, then `size`, `restore`, and bounded listing. Maps each commit back to the comparison's build list.

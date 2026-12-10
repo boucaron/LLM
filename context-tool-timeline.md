@@ -2,7 +2,7 @@
 
 Companion to [context-primitives-vs-pi.md](context-primitives-vs-pi.md); testing notes: [context-tool-testing-notes.md](context-tool-testing-notes.md). That document walked the paper's plan against pi and ended with a build list (total token line, prune rule, search), deferred items (`push`, `call`), and open questions (which fraction fires the prune rule, search bounds, whether `restore` is needed). This document records what was then actually built on `me/context-projection-tool`, in commit order, and how each commit maps to that build list.
 
-Repo: [boucaron/pi](https://github.com/boucaron/pi) (fork of earendil-works/pi), branch [`me/context-projection-tool`](https://github.com/boucaron/pi/tree/me/context-projection-tool), all commits by Julien BOUCARON. `git show <id>` for any diff; the merge `c33becf9d` needs `git show c33becf9d -m`.
+Repo: [boucaron/pi](https://github.com/boucaron/pi) (fork of earendil-works/pi), branch [`me/context-projection-tool`](https://github.com/boucaron/pi/tree/me/context-projection-tool), pinned by tag `context-projection-tool-2026-12` (commit `c33becf9d`), all commits by Julien BOUCARON. `git show <id>` for any diff; the merge `c33becf9d` needs `git show c33becf9d -m`.
 
 ## Timeline
 
@@ -27,6 +27,6 @@ Repo: [boucaron/pi](https://github.com/boucaron/pi) (fork of earendil-works/pi),
 
 ## State
 
-Branch `me/context-projection-tool` is merged with main (`c33becf9d`), tests and build green, pushed to the fork. Tool surface after all commits: `list` (required `size`, optional `includeOmitted`), `size`, `omit`, `replace`, `restore`, `search` — six actions, one flat schema.
+Branch `me/context-projection-tool` is merged with main (`c33becf9d`), tests and build green, pushed to the fork and pinned by tag `context-projection-tool-2026-12`. Tool surface after all commits: `list` (required `size`, optional `includeOmitted`), `size`, `omit`, `replace`, `restore`, `search` — six actions, one flat schema.
 
 This file lives in the LLM experiments repo (`/Users/boucaron/dev/LLM/`). Nothing here is staged or committed yet.
