@@ -10,8 +10,6 @@ Update 18/7/2026: I use also Qwen 3 Coder 30B A3B Instruct. It provides shorter 
 
 Update 19/7/2026: I use also Qwen 3.6 35B A3B Instruct. It provides answers a bit longer than the previous Qwen 3 Coder, but a bit more knowledge. Sessions start around 30 tok/s and gradually decreasing also.
 
-Update 5/12/2026: the daily driver under test is Qwen4-35B-A3B-Unsloth-IQ3-XXS. Still early stage: waiting for new quants and optimized versions for coding. Throughput is similar to the previous daily drivers, capability is higher, memory usage is higher, and the 24 GB barely fits it. With the 20B N-Gram on disk, it behaves more like a 55B model than a 35B model.
-
 Because models generate different numbers of tokens, the **later** prompts are sometimes run on a hotter machine than others, and longer generations can induce more thermal throttling.
 
 This is a **practical inference benchmark**, not a synthetic one. The objective is to measure the experience of using these models interactively on a fanless laptop under realistic conditions, including long generations and thermal throttling.
