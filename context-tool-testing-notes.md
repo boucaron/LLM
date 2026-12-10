@@ -18,6 +18,63 @@ Observations worth keeping:
 - **`list` bounding works under load.** A 262-item session lists with `size: 50` in bounded output; the uncapped version would have dumped every line. `size` (one line, ~10 tokens) is the cheap probe between edits.
 - **Cost of the tool itself**: the big `list` calls in this session were themselves 1,600–5,000 tokens — the largest single items in the session. Budget one list per edit batch, not per edit.
 
+### What the exchange actually looked like
+
+The "omit all the tool calls" step, verbatim — user request, the model's reasoning, its tool calls and their outputs, and its report back. This is the whole interaction; nothing was edited out:
+
+> **User:** ok now ommit all the tool calls, because we can do it and we dont need those anymore
+
+> **Model (reasoning):** User's request: omit all tool calls in this session. Since it's been rebuilt and the tests pass, the build/test output and tool results are no longer needed. The current turn's invocation is in progress — this turn's tool calls can't be omitted (in progress). The previous turn's invocation … those belong to the completed turn immediately preceding this one.
+>
+> I need their IDs. The last list (size 50) was from before the replace/pull/merge turn. Tool calls since then: list(size 50), 4 replaces, git status, switch+merge, rg, read, edit, git add/commit, rg+git status, vitest, rg generate-models, generate:models, vitest rerun, git status, npm build, ls. Quite a lot. Need a new list to get the IDs — this list will be large (about 45+ items shown). Run list size 100 includeOmitted false, then omit the tool result entries (results expand into groups anyway — omitting a result ID will also drag in the assistant entry, so just target the tool_result IDs).
+>
+> Actually it's simpler: omit the tool_result entries. Each tool result ID expands into the assistant entry that issued it. So targeting only the result IDs covers the group.
+>
+> The list will contain these as 600-1200 token results... the list itself becomes context too. Well, it's a necessary cost. Run list size 100.
+
+**Call:** `context { action: "list", size: 100 }`
+
+```
+Context: 40772 of 120064 tokens (34%), 79292 free, across 262 items.
+Context items:
+96b7b008 user [projected] 79 tokens | Read the last section of HANDOFF-context-tool.md on branch me/context-projection-tool and finish what remains: resolve the one info npm run check …
+3eac3bcf assistant [projected] 392 tokens | Done. Both remaining items from the handoff are resolved: …
+0245fcba user [projected] 2 tokens | commit
+…
+```
+
+*(89 further item lines omitted here for length; the model saw all of them.)*
+
+> **Model (reasoning):** Omit all tool_result entries in completed turns (excluding those in progress). Tool result ids: 5d3c6849, b56044f3, 45480631, 3946ef5f, 88a0fe09, 0451dcd7, b43e1c45, d5885b67, 4ccc5e86, 85768c76, 04a225ae, 7455b8fe, 7e7139b0, 7f320dcc, 093f8e05, 4da15521, 8671916c, 6230405d, 24be7434, 8fd28ef1, 69c1baab, ac2bbe0d, 9c6735d3, 30c9233b, d603ab77. That's 25 results. Excluding the context tool calls of this turn … in progress. Max 20 targets per call. Split into 2 calls: 13 + 12.
+
+**Call:** `context { action: "omit", targets: [13 ids] }`
+
+```
+Omitted 24 items: 5dc782a5, 5d3c6849, 5a561232, b56044f3, 39705bc4, 45480631, bef8d01d, 3946ef5f, 48eb0adf, 88a0fe09, 2d1a85b0, 0451dcd7, b43e1c45, d5885b67, e65e7865, 4ccc5e86, 5f744512, 85768c76, e773b00a, 04a225ae, d519cbaa, 7455b8fe, 0f362269, 7e7139b0
+Tokens 45740 -> 20965, freed 24775
+```
+
+**Call:** `context { action: "omit", targets: [12 ids] }`
+
+```
+Omitted 24 items: 067b2f7a, 7f320dcc, 6b9cb8d9, 093f8e05, d6f4b92f, 4da15521, d8484261, 8671916c, 97439205, 6230405d, 2ccfa3d4, 24be7434, c17f58f2, 8fd28ef1, 0304de5d, 69c1baab, b66260b8, ac2bbe0d, d6a7aa3d, 9c6735d3, d30a3543, 30c9233b, a5b4515a, d603ab77
+Tokens 24626 -> 15271, freed 9355
+```
+
+**Call:** `context { action: "size" }`
+
+```
+Context: 18057 of 120064 tokens (15%), 102007 free, across 268 items.
+```
+
+> **Model (report):** Omitted all remaining tool calls: two calls, 25 results, expanding to 48 entries (each result drags its issuing assistant message), freeing **34,130 tokens** (24,775 + 9,355). Projection is now 15,271 tokens.
+>
+> Note: one entry came along that wasn't strictly a tool call — d6f4b92f, my CHANGELOG-conflict analysis assistant message, because the group expansion pulls the assistant entry that issued the edit call. Its conclusions survive in my merge summary message, so that's fine.
+>
+> Current state: 18057 of 120064 tokens (15%), 102007 free, across 268 items — no nudge. What remains visible: user messages and my prose messages (summaries, explanations, demo outputs); the big pull diff result alone was 12,835 tokens and is now omitted.
+
+What this trace shows that the summary bullets above do not: the model **plans before acting** (identifies which entries are prunable, knows the 20-target cap, splits the calls), **pays the list cost knowingly** ("the list itself becomes context too… it's a necessary cost"), **reports honestly** (flags the one non-tool-call entry caught by group expansion instead of hiding it), and **verifies with the cheap probe** (`size`, not another `list`).
+
 ## 2. llama.cpp backend: omitting mid-context forces a re-prefill (Mac M4, Qwen4-35B-A3B-ISTA-IQ3_XXS, 120k window)
 
 Server log from a session running pi with the context tool on a llama.cpp server (single slot; leading numbers are the server's own clock). The two full re-prefills after `release` lines are the cost of mid-context eviction:
