@@ -1,10 +1,15 @@
 # LLM — Local LLM Experiments
 
-A collection of practical local LLM experiments: benchmarking GGUF models with `llama.cpp`, reusable benchmark scripts, server configurations, one-shot HTML generation experiments, a practical study of context engineering for LLM agents — plus two small companion apps (ScopedChat / ScopedChat2) that make the context-projection idea concrete — a small library of quick prompts for agent sessions, and a design spec for a harness-side agent progress-reporting tool.
+Two threads in one repo, measured on real hardware:
 
-The focus is on **practical usability** of local models (inference speed, memory/VRAM usage, thermal behavior) rather than model quality comparisons.
+- **Local LLM benchmarks** — benchmarking GGUF models with `llama.cpp` on an RTX 5060 Ti 16 GB and a MacBook Air M4 24 GB, with reusable scripts and server configs, plus one-shot HTML generation experiments.
+- **Context engineering for agents** — a practical study, a primitives paper, and its shipped implementation: a 348-line tool that lets the model evict, search and restore its own working context, measured end-to-end on the same local hardware.
 
-**TL;DR:** Benchmarked 20+ GGUF models (7B–35B, dense and MoE) with `llama.cpp` on an RTX 5060 Ti 16 GB and a MacBook Air M4 24 GB. Key results: 25–35B MoE models run at **80–105 t/s fully in VRAM** at aggressive quantization, **~137 t/s with MTP**, and **100K–256K context** is possible via Q4 KV-cache + MoE CPU offloading. A 16 GB GPU is a genuinely practical local-LLM machine.
+Also here: two small companion apps (ScopedChat / ScopedChat2) that make the context-projection idea concrete, a small library of quick prompts for agent sessions, and a design spec for a harness-side agent progress-reporting tool.
+
+The focus is on **practical usability** of local models (inference speed, memory/VRAM usage, thermal behavior, what agents can actually do on this hardware) rather than model quality comparisons.
+
+**TL;DR:** Benchmarked 20+ GGUF models (7B–35B, dense and MoE) with `llama.cpp` on an RTX 5060 Ti 16 GB and a MacBook Air M4 24 GB: 25–35B MoE models run at **80–105 t/s fully in VRAM** at aggressive quantization, **~137 t/s with MTP**, and **100K–256K context** is possible via Q4 KV-cache + MoE CPU offloading. A 16 GB GPU is a genuinely practical local-LLM machine. On the agent side: a 348-line `context` tool let the model **prune the 533k-token session that built it down to 15%** — eviction, search over dropped material, and restore, reversible, no side storage, on an M4 with a 120k local context — with the llama.cpp cache cost measured from the server log.
 
 ## Repository layout
 
@@ -17,6 +22,9 @@ The focus is on **practical usability** of local models (inference speed, memory
 ├── rtx5060ti-qwen3.8-27b-dflash2-speculative-decoding.md
 ├── context-engineering-practical-experiments.md
 ├── context-engineering-primitives.md
+├── context-primitives-vs-pi.md      # paper vs pi's implementation, section by section
+├── context-tool-timeline.md        # commit-by-commit record of the implementation
+├── context-tool-testing-notes.md   # live pruning session + measured llama.cpp cache cost
 ├── pi-quick-prompts.md
 ├── agent-progress.md
 ├── llamacpp/
