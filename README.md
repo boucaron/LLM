@@ -104,6 +104,14 @@ is context, recursion limits (depth and call budgets), and exposing the primitiv
 LLM as ordinary tool calls — with a note on how the projection must respect
 message/tool-call/tool-result structure to stay provider-compatible.
 
+### [Context tool: from paper to implementation](context-primitives-vs-pi.md)
+
+The primitives draft meets a real harness. Three linked documents trace the whole arc, ending in shipped, measured code on the pi agent ([`me/context-projection-tool` branch](https://github.com/boucaron/pi/tree/me/context-projection-tool) of my [pi fork](https://github.com/boucaron/pi)):
+
+- **[The context primitives paper, against pi's implementation](context-primitives-vs-pi.md)** — section-by-section comparison of the draft's primitives against what pi actually built: what is covered, where pi is better (reversible eviction by id, provider-validity rules, cost accounting per edit), what is dropped (`mark`/`deleteMarked`, map/reduce), and what the paper never considered (a size signal for the model, and search over dropped material).
+- **[The context tool timeline](context-tool-timeline.md)** — commit-by-commit record of the implementation: `list`/`omit`/`replace`, then the total token line, prune nudge and `search`, then `size`, `restore`, and bounded listing. Maps each commit back to the comparison's build list.
+- **[Testing notes](context-tool-testing-notes.md)** — the measurements. A live session pruned with the tool itself (85k → 18k tokens), and a llama.cpp backend on an Apple M4 where the server log makes the cost concrete: mid-context eviction breaks the prompt cache prefix and forces a re-prefill at ~230 tokens/s — paid once, against freed tokens on every later request. The same session fed 533k input tokens through a 120k window: the model pruned the session that built the tool, on the smallest platform in this repo.
+
 ### ScopedChat — a small POC: the context as a curatable artifact
 
 A tiny Vue 3 + Vite proof-of-concept ([repository](https://github.com/boucaron/ScopedChat)) making the ideas above concrete: a chat app where the
