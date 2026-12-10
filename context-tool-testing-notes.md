@@ -20,17 +20,50 @@ Observations worth keeping:
 
 ## 2. llama.cpp backend: omitting mid-context forces a re-prefill (Mac M4, Qwen4-35B-A3B-ISTA-IQ3_XXS, 120k window)
 
-Server log excerpt from a session running pi with the context tool on a llama.cpp server (single slot, timestamps in the `3060–3062` range):
+Server log from a session running pi with the context tool on a llama.cpp server (single slot; leading numbers are the server's own clock). The two full re-prefills after `release` lines are the cost of mid-context eviction:
 
 ```
-task 357158: prompt eval 18,996 ms / 4,501 tokens (236.95 t/s)   <- request finishes, releases slot
-select: LCP similarity f_sim_best = 0.429, f_keep = 0.230         <- next request picks the slot
-alloc: making room for prompt cache entry, removing oldest (1,534 MiB)
-task 357630: prompt processing ... 18,558 tokens in 80.57 s (230.33 t/s)
-             prompt eval 83,035 ms / 18,562 tokens                 <- full re-prefill
-             eval 145 tokens (25.20 t/s)
-task 357788: f_sim_best = 0.640, f_keep = 0.469
-             prompt eval 63,497 ms / 12,112 tokens (190.75 t/s)    <- another large re-prefill
+[50405] 3060.21.831.459 I slot print_timing: id  0 | task 357158 | prompt eval time =   18995.80 ms /  4501 tokens (    4.22 ms per token,   236.95 tokens per second)
+[50405] 3060.21.831.462 I slot print_timing: id  0 | task 357158 |        eval time =   17130.86 ms /  468 tokens (   36.68 ms per token,    27.26 tokens per second)
+[50405] 3060.21.831.462 I slot print_timing: id  0 | task 357158 |       total time =   36126.66 ms /  4969 tokens
+[50405] 3060.21.831.462 I slot print_timing: id  0 | task 357158 |    graphs reused =     351613
+[50405] 3060.21.831.462 I slot print_timing: id  0 | task 357158 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[50405] 3060.21.832.261 I slot      release: id  0 | task 357158 | stop processing: n_tokens = 45739, truncated = 0
+[50405] 3060.21.852.165 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.429 (> 0.100 thold), f_keep = 0.230
+[50405] 3060.21.854.784 W srv         alloc:  - making room for prompt cache entry, removing oldest entry (size = 1534.227 MiB)
+[50405] 3060.23.631.164 I slot launch_slot_: id  0 | task 357630 | processing task, is_child = 0
+[50405] 3060.29.999.737 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =   2048, progress = 0.33, t =   6.37 s / 321.58 tokens per second
+[50405] 3060.38.495.839 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =   4096, progress = 0.41, t =  14.86 s / 275.55 tokens per second
+[50405] 3060.47.119.349 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =   6144, progress = 0.49, t =  23.49 s / 261.58 tokens per second
+[50405] 3060.55.940.553 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =   8192, progress = 0.58, t =  32.31 s / 253.55 tokens per second
+[50405] 3061.04.772.508 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =  10240, progress = 0.66, t =  41.14 s / 248.90 tokens per second
+[50405] 3061.06.988.502 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =  10556, progress = 0.67, t =  43.36 s / 243.47 tokens per second
+[50405] 3061.15.618.155 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =  12216, progress = 0.74, t =  51.99 s / 234.98 tokens per second
+[50405] 3061.18.570.134 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =  12935, progress = 0.77, t =  54.94 s / 235.44 tokens per second
+[50405] 3061.26.955.958 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =  14983, progress = 0.85, t =  63.32 s / 236.61 tokens per second
+[50405] 3061.36.520.963 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =  17031, progress = 0.94, t =  72.89 s / 233.65 tokens per second
+[50405] 3061.41.497.775 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =  18046, progress = 0.98, t =  77.87 s / 231.76 tokens per second
+[50405] 3061.44.203.615 I slot print_timing: id  0 | task 357630 | prompt processing, n_tokens =  18558, progress = 1.00, t =  80.57 s / 230.33 tokens per second
+[50405] 3061.50.467.004 I slot print_timing: id  0 | task 357630 | n_gen =    100, tg =  26.05 t/s, tg_3s =  26.31 t/s
+[50405] 3061.52.380.495 I slot print_timing: id  0 | task 357630 | prompt eval time =   83035.20 ms / 18562 tokens (    4.47 ms per token,   223.54 tokens per second)
+[50405] 3061.52.380.497 I slot print_timing: id  0 | task 357630 |        eval time =    5714.12 ms /  145 tokens (   39.68 ms per token,    25.20 tokens per second)
+[50405] 3061.52.380.498 I slot print_timing: id  0 | task 357630 |       total time =   88749.31 ms / 18707 tokens
+[50405] 3061.52.380.498 I slot print_timing: id  0 | task 357630 |    graphs reused =     351754
+[50405] 3061.52.380.499 I slot print_timing: id  0 | task 357630 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[50405] 3061.52.381.667 I slot      release: id  0 | task 357630 | stop processing: n_tokens = 24625, truncated = 0
+[50405] 3061.52.405.113 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.640 (> 0.100 thold), f_keep = 0.469
+[50405] 3061.52.406.578 W srv         alloc:  - making room for prompt cache entry, removing oldest entry (size = 1368.597 MiB)
+[50405] 3061.52.445.632 I slot launch_slot_: id  0 | task 357788 | processing task, is_child = 0
+[50405] 3062.00.693.413 I slot print_timing: id  0 | task 357788 | prompt processing, n_tokens =   2048, progress = 0.44, t =   8.25 s / 248.31 tokens per second
+[50405] 3062.10.976.510 I slot print_timing: id  0 | task 357788 | prompt processing, n_tokens =   4096, progress = 0.56, t =  18.53 s / 221.04 tokens per second
+[50405] 3062.21.152.638 I slot print_timing: id  0 | task 357788 | prompt processing, n_tokens =   6087, progress = 0.67, t =  28.71 s / 212.04 tokens per second
+[50405] 3062.31.916.284 I slot print_timing: id  0 | task 357788 | prompt processing, n_tokens =   8135, progress = 0.78, t =  39.47 s / 206.10 tokens per second
+[50405] 3062.42.668.656 I slot print_timing: id  0 | task 357788 | prompt processing, n_tokens =  10183, progress = 0.89, t =  50.22 s / 202.76 tokens per second
+[50405] 3062.50.941.684 I slot print_timing: id  0 | task 357788 | prompt processing, n_tokens =  11596, progress = 0.97, t =  58.50 s / 198.24 tokens per second
+[50405] 3062.53.152.410 I slot print_timing: id  0 | task 357788 | prompt processing, n_tokens =  12108, progress = 1.00, t =  60.71 s / 199.45 tokens per second
+[50405] 3062.56.844.771 I slot print_timing: id  0 | task 357788 | prompt eval time =   63497.31 ms / 12112 tokens (    5.24 ms per token,   190.75 tokens per second)
+[50405] 3062.56.844.774 I slot print_timing: id  0 | task 357788 |        eval time =     901.47 ms /   26 tokens (   36.06 ms per token,    27.73 tokens per second)
+[50405] 3062.56.844.777 I slot print_timing: id  0 | task 357788 |       total time =   64398.79 ms / 12138 tokens
 ```
 
 **What it shows.** llama.cpp keeps per-slot prompt caches and selects a slot by LCP (longest common prefix) similarity. An `omit` or `replace` in the *middle* of the history breaks the prefix at the edit point: everything before the edit is still reusable, everything after must be re-prefilled. The second request re-evaluated 18,562 tokens (~83 s at ~230 t/s on M4); the third re-evaluated 12,112 (~63 s). `graphs reused` climbs and `graph reallocs` stay 0 — the compute graph is fine; the KV state is what was lost.
