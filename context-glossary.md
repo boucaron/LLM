@@ -1,0 +1,51 @@
+# Context glossary
+
+> **Summary.** Shared definitions of the terms used across the five `context-*` documents (`context-engineering-practical-experiments.md`, `context-engineering-primitives.md`, `context-primitives-vs-pi.md`, `context-tool-testing-notes.md`, `context-tool-timeline.md`). One line per term, grouped by theme. The core vocabulary — projection, eviction, nudge, prune, branch — is consistent across all five documents; learning those five terms carries everything else.
+
+## Core concepts
+
+| Term | Meaning | Used in |
+|---|---|---|
+| Context (working context) | The working information the LLM actually sees each turn — a projection of the session, not the session itself. | all |
+| Working set vs database | Context should hold only what the current computation needs; persistent storage holds the rest. | practical |
+| Immutable history | The session log is append-only; nothing is destroyed by eviction. | paper, vs-pi, timeline |
+| Projection / materialized view | A computed view of the immutable history; what the model receives per request. | paper, vs-pi, timeline |
+| Eviction | Removal of material from the working projection only; reversible, history intact. | all |
+| Supersession | An item's lifecycle state (live / superseded / archived); stale information is a bug. | practical |
+| Progressive disclosure | Pointers and summaries instead of full content; details fetched on demand. | practical |
+| Fork | Branching a context for exploration without polluting the parent. The paper (§7) explicitly rejects fork/merge in favour of an explicitly constructed child context. | practical (vs paper) |
+| Compaction | Summarizing/compressing history to fit the window; lossy. | practical, vs-pi |
+| Handoff | A continuation-preserving checkpoint; the practical doc's alternative to compaction. | practical |
+| Context boundary | A scoping boundary that keeps unrelated material out of a computation. | practical |
+| Externalized state | Persistent state kept outside the context (the RAM-vs-disk analogy). | practical |
+
+## pi `context` tool surface
+
+| Term | Meaning | Used in |
+|---|---|---|
+| `context` tool | pi's model-facing tool for managing its own context; six actions: `list`, `size`, `omit`, `replace`, `restore`, `search`. | vs-pi, timeline, testing |
+| `list` / `size` | Enumerate context items (ids + token counts) / report current token usage. | vs-pi, timeline, testing |
+| `omit` / `replace` | Evict items from the working context / swap an item's content for a summary. | vs-pi, timeline, testing |
+| `restore` / `search` | Undo a prior omit/replace / retrieve material, including omitted items, from the active branch. | timeline, testing |
+| Attempt group | A tool-call + tool-result pair treated as one eviction unit so the conversation stays valid. | vs-pi, timeline |
+| Tagged-union edit entries | Format v4 encoding that distinguishes edit kinds by a tag instead of `in` checks. | timeline |
+| Branch / active branch | The current line of conversation; edits are branch-relative. | vs-pi, timeline |
+| Provider-corrected count | Token count reconciled with the provider's actual usage, versus the local estimator. | testing, timeline |
+| Estimator drift | The local estimator's `freed` numbers differ from reality; trust the next `size`. | testing |
+| Nudge / prune nudge | A reminder line emitted when context crosses a fraction (default 0.75) of the compaction threshold. | vs-pi, timeline, testing |
+| Compaction threshold | Window-minus-reserve size at which pi auto-compacts. | vs-pi, timeline |
+| Flat schema | One flat JSON schema for tool arguments, compatible with llama.cpp grammars. | vs-pi, timeline, testing |
+| Depth limit (`MAX_DEPTH`) | The paper's recursion bound on nested `call`s; dropped in pi along with `call`. | paper, vs-pi |
+
+## Backend and measurement
+
+| Term | Meaning | Used in |
+|---|---|---|
+| llama.cpp | The local inference server used for the measurements. | testing |
+| Slot prompt cache / prefix cache | llama.cpp's per-slot cache of already-computed prompt prefixes. | testing |
+| LCP (longest common prefix) | The shared prefix between consecutive requests; a mid-context edit shortens it and breaks the cache. | testing |
+| Re-prefill | Recomputing the whole prompt after a cache break — the real cost of mid-context eviction. | testing |
+| `f_keep` / `f_sim_best` | llama.cpp log ratios: fraction of tokens kept from cache / best-match position. | testing |
+| t/s, M4 | Tokens per second (throughput); Apple M4 hardware. | testing |
+| PoC | Proof of concept. | vs-pi, timeline |
+| Session format v4 | The on-disk session file format version the tool writes. | timeline |

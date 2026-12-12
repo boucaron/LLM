@@ -1,6 +1,12 @@
 # The context primitives paper, against pi's implementation
 
+> **Summary.** A section-by-section audit of the primitives paper (§0–31) against pi's shipped `context` tool. Verdict per idea: immutable history and the projection are done and better than the paper specifies; `mark`/`deleteMarked`, map/reduce, checkpointing, and the recursion depth limit are dropped; `push` and `call` are deferred; the total token line, a threshold-keyed prune rule, and session search are worth building. Key findings: search covers dropped-material retrieval for no request, so `call` loses its unique case; and the model has no size signal at all today. Built/not-built status below is superseded by `context-tool-timeline.md` — see the banner.
+
+*Jargon used across the five context documents is defined in [context-glossary.md](context-glossary.md).*
+
 Working document. Testing notes and measured backend costs: [context-tool-testing-notes.md](context-tool-testing-notes.md); build timeline: [context-tool-timeline.md](context-tool-timeline.md). It walks the paper's own plan (`context-engineering-primitives.md`, sections 0–31) and marks, section by section, what pi already does, what it does not, where pi's implementation is *better* than the paper's design, and what is worth building versus dropping.
+
+> **Status note (added 2026-12-10).** This document records the state as of `066bb67cc` (2026-12-06): three actions (`list`/`omit`/`replace`), 348 lines of `tool.ts` + `items.ts`. The build items it lists as open — the total token line, the prune rule, search, `restore` (Q6) — all shipped on 2026-12-08/09; see [context-tool-timeline.md](context-tool-timeline.md), which supersedes the built/not-built status below. The verdicts and reasoning stand; only the status is stale.
 
 **Sources**
 
@@ -273,7 +279,7 @@ So the consequence is not "restrict `call`" but "**do not build `call` in v1**."
 **Caveats search needs:**
 
 - **Bounded output.** Session files can be large. Cap matches and characters per hit, the way `bash` truncates and `NESTED_CALL_LIMITS` caps counts. The returned window enters the parent's context, so X/Y characters is a real budget decision, not a detail.
-- **Active branch only.** Off-branch entries live in the file; searching them would surface material the model deliberately left. Restrict to what `list` shows.
+- **Active branch only.** Off-branch entries live in the file; searching them would surface material the model deliberately left. Restrict to the active branch — *including omitted entries*, since search is precisely the route to dropped material. (Since `566cbb326`, `list` hides omitted items by default, so "what `list` shows" is no longer an exact scope statement; the timeline records search as covering omitted material on the active branch.)
 - **It reintroduces the retrieval axis** the paper deliberately excluded (§25). Worth saying in any revision: the paper's omission was a positioning choice, not a discovery, and search is cheaper than the primitive that was proposed to cover the same need.
 
 ---
@@ -309,7 +315,7 @@ Deferred: `push` (its remaining use is injecting external facts), `call` and its
 
 ### Not covered, and unaddressed in the paper too
 
-1. **Prompt-cache cost of the main request.** Omitting a middle entry invalidates the provider's prefix cache, and the tool's `freed K` is gross, not net. On hosted models the invalidation can cost more than the tokens freed; on local models there is no cache to break, which is a real argument for the paper's §28 niche. Worth stating, and worth reporting honestly.
+1. **Prompt-cache cost of the main request.** Omitting a middle entry invalidates the provider's prefix cache, and the tool's `freed K` is gross, not net. On hosted models the invalidation can cost more than the tokens freed. On local models it applies too — llama.cpp keeps a per-slot prompt cache, and the test session measured it being broken: a mid-context omit forced a full re-prefill of everything after the edit (~18.5k tokens ≈ 83 s at ~230 t/s on an M4). The local cost is prefill time rather than cache-write pricing, but it is real. Measured in [context-tool-testing-notes.md](context-tool-testing-notes.md) §2, which corrects this point's earlier claim that local models have no cache to break. Worth stating, and worth reporting honestly.
 
    The *sub-call* side is settled and cheap: it runs in a **fresh** KV cache over a **constructed** context, so the parent's cache is untouched, the sub-call pays one full pass and keeps nothing. `completeSummarization` already forces `cacheRetention: "none"` with a fresh routing id. One model, one request, one result, back to the caller — **not a sub-agent**, so no child history accumulates and no session fork or usage-attribution machinery is needed beyond one number.
 2. **The cost of `list` itself.** Listing a large session spends tokens to save tokens. With `PREVIEW_CHARS = 160` the list is bounded, but the model must call it before editing, so the first edit is never free.
@@ -325,7 +331,7 @@ Questions 3–5 below only matter if `call` is ever built; they are kept as the 
 3. **`call(targets, prompt)` vs `push` then `call`.** *Moot unless `call` is built.* The paper wants a constructed child context (§7); target selection makes that direct. If `call` takes targets, does `push` still earn its place, or does it exist only to carry `call`'s output? Given the output arrives as a tool result, `push`'s remaining use is injecting *external* facts — which may be a separate, simpler feature.
 4. **Net reporting.** *Moot unless `call` is built.* Should a `call` report its own token cost next to the parent's `freed K`? Separately, should `freed K` be gross or net of the cache invalidation the edit causes — that half applies today, to `omit`.
 5. **Where does depth live?** *Moot unless `call` is built.* A parameter the model can lie about, or runtime state? If runtime state, it must survive the tool's own re-entry, which `NestedCallRecorder`'s `parentToolCallId` chain gives for tools but not for raw calls.
-6. **Does the model need `restore`?** Storage supports it (another edit on the same id). The tool does not expose it, and `list` shows `omitted` items. Is a model that un-omits a real use case, or is it noise in the action enum?
+6. ~~Does the model need `restore`?~~ **Resolved 2026-12-09 — built.** Storage supports it (another edit on the same id); `restore` shipped as an exposed action in `2de0ac555` (see timeline). Un-omitting is a same-id edit, and the tool exposes it.
 7. **Should the paper's §0 claim be revised?** It says the contribution is the combination of four primitives. Pi's experience says the load-bearing piece is smaller: *addressable, edit-state-aware projection*. `list` + `omit` + `replace` shipped in 348 lines and are useful on their own. And the next thing is not `push` or `call` but two additions the paper never mentions — a size signal (§G) and search (§H). Search in particular covers, for no request, the case `call` was proposed for.
 
 ---
@@ -358,6 +364,8 @@ This file lives in the LLM experiments repo (`/Users/boucaron/dev/LLM/`), next t
 **No code was changed. No files were staged or committed.**
 
 ## Remaining — no work started
+
+> **Superseded by [context-tool-timeline.md](context-tool-timeline.md):** every row of the build table below shipped on 2026-12-08/09 (`8efabd28c`, `26f0df991`, `2de0ac555`, `566cbb326`), and `restore` (Q6) was built in `2de0ac555`. Kept as the record of what was open when this handoff was written.
 
 Build (nothing begun):
 

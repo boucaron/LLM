@@ -1,14 +1,18 @@
 # Context tool testing notes
 
+> **Summary.** Two measurements of the `context` tool in practice. (1) A live pi session pruned end-to-end with the tool itself: 85,037 tokens (71%) down to 18,057 (15%), with a verbatim trace of an "omit all tool calls" exchange. (2) A llama.cpp server log showing the real cost of mid-context eviction: breaking the prompt cache forces a full re-prefill of everything after the edit (~83 s for ~18.5k tokens on an M4). Takeaway: the model can see, evict, retrieve, and undo its own memory — the session file is the memory.
+
+*Jargon used across the five context documents is defined in [context-glossary.md](context-glossary.md).*
+
 Companion to [context-primitives-vs-pi.md](context-primitives-vs-pi.md) and [context-tool-timeline.md](context-tool-timeline.md). Two test areas: a live session pruned with the `context` tool itself, and a llama.cpp backend where the pruning's cost is visible in the server log.
 
 ## 1. Live session pruning (2026-12-09, `me/context-projection-tool`, pi itself driving the tool)
 
 Deliberately aggressive stress test, not organic usage: a development session was pushed to remove content it judged unneeded, then pushed further — "omit all the tool calls" — to watch how the tool behaves under maximal pruning pressure. Session of ~200 items pruned end-to-end with `list`/`size`/`omit`/`replace`:
 
-- Started at **85,037 of 120,064 tokens (71%)**, with the prune nudge firing at 80% of the compaction threshold.
+- Started at **85,037 of 120,064 tokens (71%)** — already ~82% of the compaction threshold (103,680 tokens), so the prune nudge was firing from the start. The configured firing point is **0.75** of the threshold by default (`contextPruning.fraction` in `settings-defaults.ts`; configurable, with a fixed-token budget as the alternative rule). The "80%" figure is the observed level at first notice, not the configured fraction.
 - Progressive `omit` on finished work (12 → 15 → 48 → 73 targets across calls, group expansion adding the issuing assistant entries each time): 85k → 68.7k → 65.8k → 26.4k → 17.3k.
-- `replace` on the biggest remaining prose (four entries, 1,957/1,601/1,121/953 tokens): freed **10,021**, projection 20,364 → 13,036.
+- `replace` on the biggest remaining prose (four entries, 1,957/1,601/1,121/953 tokens): freed **10,021**, projection 20,364 → 13,036. (The `freed` figure is the projection estimator's number, not the projection delta — 20,364 − 13,036 = 7,328; same estimator drift documented below. The next `size` is the authoritative count.)
 - Final `size`: **18,057 of 120,064 (15%)**, no nudge. Everything visible was user messages and prose conclusions; all tool traffic omitted but restorable by id, text still findable via `search`.
 
 Observations worth keeping:
@@ -131,7 +135,7 @@ Server log from a session running pi with the context tool on a llama.cpp server
 - Edits near the *end* of the history (the common case — pruning this session's own recent turns) invalidate little: the `f_keep` values (0.23, 0.47) show how much prefix survived.
 - Compaction costs the same kind of re-prefill (the summarized history is a new prefix), but fires rarely. Progressive eviction is many small invalidations; the trade is real and the log makes it concrete.
 
-**Correction to the companion document.** §"unaddressed" claimed "on local models there is no cache to break". Wrong as stated: llama.cpp has a slot prompt cache, and this log shows it being broken. The correct statement: hosted providers cache differently (prefix caches billed per read/write), but a local llama.cpp server also caches — the invalidation cost applies locally too, at prefill speed rather than at cache-write pricing.
+**Correction to the companion document (applied 2026-12-10).** §"unaddressed" originally claimed "on local models there is no cache to break"; the companion now carries the corrected statement. Wrong as stated: llama.cpp has a slot prompt cache, and this log shows it being broken. The correct statement: hosted providers cache differently (prefix caches billed per read/write), but a local llama.cpp server also caches — the invalidation cost applies locally too, at prefill speed rather than at cache-write pricing.
 
 **Sessions longer than the window.** The same session's pi footer reads:
 
@@ -145,7 +149,7 @@ Server log from a session running pi with the context tool on a llama.cpp server
 
 The pieces together are a paradigm shift in small scope: the model can see how much context is available (`size`, the total line, the nudge), evict what it judges dead (`omit`, `replace`), retrieve from material it dropped (`search`, including omitted entries), and undo (`restore`) — with the history itself untouched and every edit reversible. No new memory system, no side storage: the session file *is* the memory, and the model gets read/write access to its own projection of it.
 
-The bootstrap is the clean demonstration: this tool was built **with the tool in the loop**. The branch `me/context-projection-tool` was developed in one long session that fed 533k input tokens through a 120k window; once the tool shipped, the same model used it to prune that session down to 15% — listing, omitting, replacing, and restoring its own working memory while extending it. A small PoC (348 lines shipped, six actions, one flat schema), surprisingly efficient, and it runs on the least likely platform: an Apple M4 with a 120k local context, building its own harness at ~230 tokens/s prefill.
+The bootstrap is the clean demonstration: this tool was built **with the tool in the loop**. The branch `me/context-projection-tool` was developed in one long session that fed 533k input tokens through a 120k window; once the tool shipped, the same model used it to prune that session down to 15% — listing, omitting, replacing, and restoring its own working memory while extending it. A small PoC — 348 lines for the original three actions (`tool.ts` 199 + `items.ts` 149); the six-action surface came with the later commits in the timeline — one flat schema, surprisingly efficient, and it runs on the least likely platform: an Apple M4 with a 120k local context, building its own harness at ~230 tokens/s prefill.
 
 What this does *not* yet show: organic pruning (the model choosing what is dead, unforced), sessions reused across runs, and multi-session memory. Those are the next tests, and the storage already supports all three.
 

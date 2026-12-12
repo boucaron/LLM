@@ -1,5 +1,9 @@
 # Context Engineering Primitives
 
+> **Summary.** Proposes four LLM-callable primitives — `mark`/`deleteMarked`, `push`, `call` — over an immutable session history and a working-context projection, so an agent can evict dead material without deleting it and compute over explicitly constructed context. The contribution is the combination, not the ingredients; the design targets small local LLMs, where every token matters. Sections 0–31 lay out the design; sections 29–31 sketch the first Pi implementation. For how pi actually implemented a smaller subset, see `context-primitives-vs-pi.md`.
+
+*Jargon used across the five context documents is defined in [context-glossary.md](context-glossary.md).*
+
 ## Abstract
 
 This document proposes a small set of context primitives that let an LLM agent manage its own scarce context window. Two ideas are combined:
@@ -382,27 +386,7 @@ This keeps the primitive set very small.
 
 This is an important simplification.
 
-Although `call()` can eventually be generalized to multiple contexts/prompts, for a normal affordable local LLM the **single sequential call is sufficient as the initial primitive**.
-
-So the initial model can simply be:
-
-```text
-push
-→ call
-→ push
-→ call
-→ push
-→ call
-```
-
-There is no initial need for:
-
-* parallel workers
-* explicit map/reduce
-* complex agent orchestration
-* distributed execution
-
-The abstraction is already useful with one sequential LLM call at a time.
+Although `call()` can eventually be generalized to multiple contexts/prompts (§11), a single sequential chain — `push → call → push → call → …` — is sufficient as the initial primitive for a normal affordable local LLM. Parallel workers, explicit map/reduce, orchestration, and distributed execution are not needed initially (§30); the abstraction is already useful one sequential call at a time.
 
 ---
 
@@ -459,19 +443,7 @@ However, **this does not need to be part of version one**.
 
 ## 12. Hierarchical planning fits naturally
 
-Hierarchical planning proceeds as follows:
-
-1. Make a coarse master plan.
-2. Take each task.
-3. Analyze/decompose it further.
-4. Continue until the task is small enough.
-5. Execute the resulting tasks.
-6. Verify.
-7. If necessary, create another focused reasoning/debugging context.
-
-This is not specifically a coding technique.
-
-It is a general **hierarchical reasoning/information-flow architecture**.
+Hierarchical planning decomposes a goal — coarse master plan, decomposed tasks, execution, verification — creating another focused reasoning/debugging context when necessary. This is not specifically a coding technique; it is a general **hierarchical reasoning/information-flow architecture**.
 
 The important observation is that planning does not only determine **what actions happen**.
 
@@ -635,48 +607,13 @@ so that every operation does not need to be replayed from the beginning.
 
 ## 17. The resulting session architecture
 
-The architecture becomes roughly:
-
-```text
-                 ┌─────────────────────┐
-                 │ Immutable History   │
-                 │                     │
-                 │ e1 e2 e3 ... eN     │
-                 └──────────┬──────────┘
-                            │
-                            │ projection
-                            ▼
-                 ┌─────────────────────┐
-                 │ Working Context     │
-                 │                     │
-                 │ selected entries    │
-                 │ + pushed data       │
-                 └──────────┬──────────┘
-                            │
-                            ▼
-                           LLM
-```
-
-The history is durable.
-
-The working context is disposable and reconstructible.
+The architecture is the one shown in §15–16: an immutable history at the bottom, a working context projected from it, and the LLM at the top. The history is durable; the working context is disposable and reconstructible.
 
 ---
 
 ## 18. The context operations themselves can be events
 
-Operations such as:
-
-```text
-mark()
-push(...)
-gc(...)
-call(...)
-```
-
-can themselves become part of the session/event stream.
-
-The session can therefore conceptually contain:
+As §16 noted, the context operations can be persisted. Concretely, the session/event stream can contain:
 
 ```text
 message
@@ -892,50 +829,13 @@ Section 0 already states the positioning, so this section only goes one step fur
 
 ## 26. The minimal primitive set
 
-The whole system can be expressed compactly.
+The whole system is four primitives (§3–6):
 
-### Context lifecycle
+- **Context lifecycle:** `mark()` / `deleteMarked()`
+- **Context construction:** `push(data)`
+- **Context computation:** `call(prompt)`
 
-```text
-mark()
-deleteMarked()
-```
-
-### Context construction
-
-```text
-push(data)
-```
-
-### Context computation
-
-```text
-call(prompt)
-```
-
-The core composition is:
-
-```text
-push
-  ↓
-call
-  ↓
-push(result)
-  ↓
-call
-  ↓
-...
-```
-
-and temporary work can be wrapped with:
-
-```text
-mark
-  ↓
-work
-  ↓
-deleteMarked
-```
+Everything larger is composition: `push → call → push(result) → call`, with temporary work wrapped in `mark → … → deleteMarked`.
 
 ---
 
@@ -949,35 +849,17 @@ More formally:
 
 ```text
 History = immutable event log
-
 Context = projection(History, operations)
-
 call(Context, Prompt) → Result
 ```
 
-The important point is that **context itself becomes a first-class computational resource**.
-
-Instead of treating the prompt/context as an incidental blob that happens to be sent to an LLM, the runtime provides operations for constructing and transforming it.
+The important point is that **context itself becomes a first-class computational resource**: instead of an incidental blob sent to an LLM, the runtime provides operations for constructing and transforming it.
 
 ---
 
 ## 28. Why this is particularly interesting for local LLMs
 
-For a large hosted model with a huge context window, brute-force inclusion of history can sometimes work reasonably well.
-
-For a small local model, every unnecessary token matters.
-
-So instead of asking:
-
-> "How can more history be fit into the context?"
-
-the system asks:
-
-> "What is the smallest useful context for this particular computation?"
-
-That makes the architecture much more compatible with affordable local inference.
-
-The LLM can effectively manage its own limited RAM.
+For a large hosted model with a huge context window, brute-force inclusion of history can sometimes work reasonably well. For a small local model, every unnecessary token matters, so the question changes from *"How can more history be fit into the context?"* to *"What is the smallest useful context for this particular computation?"* That makes the architecture much more compatible with affordable local inference: the LLM effectively manages its own limited RAM.
 
 ---
 
@@ -1063,28 +945,21 @@ That is enough to demonstrate the idea.
 
 The design can be condensed into this progression:
 
-```text
 1. Context is scarce for local LLMs
-             ↓
 2. Keep history immutable
-             ↓
 3. Give the agent a mutable working projection
-             ↓
-4. Add context.push()
-             ↓
-5. Add context.mark()/deleteMarked()
-             ↓
+4. Add `context.push()`
+5. Add `context.mark()` / `deleteMarked()`
 6. Let the agent compute over constructed context
-             ↓
-7. Add context.call(prompt)
-             ↓
+7. Add `context.call(prompt)`
 8. Treat the call as a function whose argument is context
-             ↓
 9. Nest calls with a depth limit
-             ↓
 10. Generalize later to multiple contexts/prompts
-```
 
 The central conceptual shift is:
 
 > **Don't make the conversation itself the context. Make context a programmable projection of the conversation.**
+
+---
+
+**Revision note (2026-12-12).** Simplification pass: §10, §12, §17, §18, §26–28 and §31 were compressed where they restated material already given earlier (§3–6, §15–16, §30). Section numbering and headings are unchanged, so the §0–31 cross-references in `context-primitives-vs-pi.md` remain valid.

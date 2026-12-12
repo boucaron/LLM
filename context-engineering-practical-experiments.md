@@ -1,5 +1,9 @@
 # Context Engineering: Practical Experiments
 
+> **Summary.** Context is a scarce resource, and more context is not necessarily better context. This practitioner's guide collects techniques for keeping it small and relevant: treat it as a working set, not a database; filter and disclose progressively; fork for exploration and merge by results rather than history; manage an information lifecycle; keep persistent state outside the context; and prefer a handoff that preserves the ability to continue over compaction that preserves the conversation. The companion `context-engineering-primitives.md` turns these ideas into a formal primitive set.
+
+*Jargon used across the five context documents is defined in [context-glossary.md](context-glossary.md).*
+
 An LLM has a **context**: the working information available to it while performing a task.
 
 The **context is a scarce resource**. It has a limited capacity, and the larger it becomes, the more expensive and difficult it is to process effectively. You cannot simply keep ingesting more and more data.
@@ -492,7 +496,7 @@ Even better, you can extend it with the description of the task, the requirement
 
 ## Information lifecycle management
 
-This is probabyl something missing and really important concept.
+This is probably something missing and really important concept.
 
 Every piece of context can have a lifecycle:
 
