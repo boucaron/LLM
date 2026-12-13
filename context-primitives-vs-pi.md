@@ -6,7 +6,7 @@
 
 Working document. Testing notes and measured backend costs: [context-tool-testing-notes.md](context-tool-testing-notes.md); build timeline: [context-tool-timeline.md](context-tool-timeline.md). It walks the paper's own plan (`context-engineering-primitives.md`, sections 0–31) and marks, section by section, what pi already does, what it does not, where pi's implementation is *better* than the paper's design, and what is worth building versus dropping.
 
-> **Status note (added 2026-12-10).** This document records the state as of `066bb67cc` (2026-12-06): three actions (`list`/`omit`/`replace`), 348 lines of `tool.ts` + `items.ts`. The build items it lists as open — the total token line, the prune rule, search, `restore` (Q6) — all shipped on 2026-12-08/09; see [context-tool-timeline.md](context-tool-timeline.md), which supersedes the built/not-built status below. The verdicts and reasoning stand; only the status is stale.
+> **Status note (added 2026-12-10, updated 2026-12-13).** This document records the state as of `066bb67cc` (2026-12-06): three actions (`list`/`omit`/`replace`), 348 lines of `tool.ts` + `items.ts`. The build items it lists as open — the total token line, the prune rule, search, `restore` (Q6) — all shipped on 2026-12-08/09; see [context-tool-timeline.md](context-tool-timeline.md), which supersedes the built/not-built status below. As of `93afdb5bb` (2026-12-13) the tool is six actions over `tool.ts` 469 + `items.ts` 252 + `search.ts` 54 lines, with `list` paging (`offset`/`kind`, capped at 32 items) and every entry listed read-only or editable. The verdicts and reasoning stand; only the status is stale.
 
 **Sources**
 
@@ -62,7 +62,7 @@ Working document. Testing notes and measured backend costs: [context-tool-testin
 
 **Pi has.** The opposite choice, deliberately:
 
-- `context list` prints every model-visible item with its entry id, kind, edit state (`projected` / `omitted` / `replaced`), token count, and a 160-char preview (`items.ts`, `PREVIEW_CHARS`).
+- `context list` prints items with their entry id, kind, edit state (`projected` / `omitted` / `replaced`), token count, and a 160-char preview (`items.ts`, `PREVIEW_CHARS`). Since `ae2849a16` it is bounded and paged: at most 32 items per call whatever `size` asks, `offset` pages past the items already listed, `kind` narrows to one kind **before** `offset` pages, omitted items stay hidden unless `includeOmitted` is true, and every entry is listed — including the kinds no edit may change, which are marked read-only (`system`, `compaction`, `bash_execution`, `branch_summary`).
 - `context omit` takes explicit `targets: string[]`.
 - `context replace` takes one `target` plus `content`.
 
@@ -72,11 +72,11 @@ So ids are the interface. The paper's marker scope is absent.
 
 **Pi also has three validity rules the paper never wrote** (this is the paper's §29 "biggest implementation subtlety", which the paper waves at and stops):
 
-1. `omitGroupIds()` — omitting a tool result or an assistant message expands to the whole attempt group (issuing assistant entry plus its tool results), so no orphaned `tool_use` remains.
+1. `targetGroupIds()` (called `omitGroupIds()` when this was written) — omitting a tool result or an assistant message expands to the whole attempt group (issuing assistant entry plus its tool results), so no orphaned `tool_use` remains. `restore` uses the same expansion, so restoring a result brings its attempt back.
 2. `replaceTarget()` refuses an assistant message whose tool calls still have results — "omit that attempt instead."
 3. `currentAttemptIds()` blocks editing the request that is currently running.
 
-Plus `MAX_TARGETS_PER_CALL = 20` so one call cannot rewrite the whole context.
+Plus caps so one call cannot rewrite the whole context: `MAX_OMIT_TARGETS = 128`, `MAX_RESTORE_TARGETS = 32` (restore puts tokens back, so it stays far below omit), one target for `replace`, `MAX_LIST_ITEMS = 32`, and `MAX_REPLACEMENT_CHARS = 10,000`. The omit cap was 20 when this document was written and was raised in `1d7ed1b17`.
 
 **Better than the paper.** Reversibility. The paper asserts material is "restorable" but its minimal set has no restore primitive; from the model's view `deleteMarked` is one-way. In pi, `context_edit` is append-only and last-edit-wins, so restoring an omitted item is another edit on the same id, and `/tree` navigation before the edit reveals the original. Restorable is a property of the storage, and reachable.
 
@@ -278,8 +278,9 @@ So the consequence is not "restrict `call`" but "**do not build `call` in v1**."
 
 **Caveats search needs:**
 
-- **Bounded output.** Session files can be large. Cap matches and characters per hit, the way `bash` truncates and `NESTED_CALL_LIMITS` caps counts. The returned window enters the parent's context, so X/Y characters is a real budget decision, not a detail.
+- **Bounded output.** Session files can be large. Cap matches and characters per hit, the way `bash` truncates and `NESTED_CALL_LIMITS` caps counts. The returned window enters the parent's context, so X/Y characters is a real budget decision, not a detail. **Decided in `8efabd28c`:** `MAX_SEARCH_MATCHES = 10` matched items, with `CONTEXT_BEFORE = 120` and `CONTEXT_AFTER = 240` characters around the match; a truncated call reports `Showing the first 10 of N matches.`
 - **Active branch only.** Off-branch entries live in the file; searching them would surface material the model deliberately left. Restrict to the active branch — *including omitted entries*, since search is precisely the route to dropped material. (Since `566cbb326`, `list` hides omitted items by default, so "what `list` shows" is no longer an exact scope statement; the timeline records search as covering omitted material on the active branch.)
+- **Editable kinds only** (`44cad9c5a`). `searchItems` skips items whose entry is not in `view.entryById`, which holds only the editable kinds, so compaction summaries, system messages, bash executions and branch summaries are listed read-only and are **not** searchable. Search matches an entry's own text (`entryText`), so a replaced item is found by its original content, not by its replacement, and tool-call arguments are not searched at all.
 - **It reintroduces the retrieval axis** the paper deliberately excluded (§25). Worth saying in any revision: the paper's omission was a positioning choice, not a discovery, and search is cheaper than the primitive that was proposed to cover the same need.
 
 ---
@@ -295,6 +296,8 @@ So the consequence is not "restrict `call`" but "**do not build `call` in v1**."
 5. **Model vs user exposure.** `exposure: "model-only"`, `reachesTools: () => []`, off by default. Absent from the paper.
 
 ### Not covered, worth building
+
+> All three shipped on 2026-12-08/09 (`8efabd28c`, `26f0df991`); the table is kept as the record of what was open. Search bounds were settled at 10 matches with a 120/240-character window; the prune fraction is 0.75 of the compaction threshold by default. See the timeline.
 
 | Item | Source to reuse | Effort |
 |---|---|---|
@@ -341,8 +344,9 @@ Questions 3–5 below only matter if `call` is ever built; they are kept as the 
 | | Lines |
 |---|---|
 | Paper | 1,090 |
-| Shipped subset (`tool.ts` + `items.ts`) | 348 |
-| Tests for it | 554 |
+| Shipped subset at `066bb67cc` (`tool.ts` + `items.ts`) | 348 |
+| Shipped subset at `93afdb5bb` (`tool.ts` 469 + `items.ts` 252 + `search.ts` 54) | 775 |
+| Tests for it at `93afdb5bb` (759 extension + 474 suite) | 1,233 |
 
 The gap is mostly paper §2, §10–13, §15–18, §26–31 restating the same idea. If the paper is revised toward pi's implementation, most of that goes.
 
@@ -380,7 +384,7 @@ Deferred: `push`, `call`, its depth counter, its result-size cap, the per-action
 Open decisions:
 
 1. §G — which fraction of the distance to the compaction threshold fires the prune rule, and whether the fired rule carries the `list` output with it.
-2. §H — bounds for search: max matches, characters per hit, X/Y window size.
+2. §H — bounds for search: max matches, characters per hit, X/Y window size. *Decided: 10 matches, 120 characters before and 240 after (`search.ts`).*
 3. Q6 — does the model need `restore`, or is it noise in the action enum?
 4. Q3–Q5 — moot unless `call` is ever built; kept as the record of what to decide then.
 

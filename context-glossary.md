@@ -24,10 +24,13 @@
 | Term | Meaning | Used in |
 |---|---|---|
 | `context` tool | pi's model-facing tool for managing its own context; six actions: `list`, `size`, `omit`, `replace`, `restore`, `search`. | vs-pi, timeline, testing |
-| `list` / `size` | Enumerate context items (ids + token counts) / report current token usage. | vs-pi, timeline, testing |
+| `list` / `size` | `list` prints at most 32 items (required `size`, capped) with ids, kind, edit state, token count and a 160-char preview; `size` prints only the total line. | vs-pi, timeline, testing |
+| `offset` / `kind` | Page through a long list: `kind` narrows to one kind **before** `offset` skips items. | timeline |
+| Editable vs read-only | Which entries an edit may target: user, assistant, tool-result, custom. The rest (system, compaction, bash execution, branch summary) are listed and marked read-only. | timeline, testing |
 | `omit` / `replace` | Evict items from the working context / swap an item's content for a summary. | vs-pi, timeline, testing |
-| `restore` / `search` | Undo a prior omit/replace / retrieve material, including omitted items, from the active branch. | timeline, testing |
-| Attempt group | A tool-call + tool-result pair treated as one eviction unit so the conversation stays valid. | vs-pi, timeline |
+| `restore` / `search` | Undo a prior omit/replace / retrieve text from editable items on the active branch, including omitted ones (up to 10 matches, a short window around each). | timeline, testing |
+| Caps | One call cannot rewrite the context: omit 128 targets, restore 32, list 32 items, search 10 matches, replacement 10,000 characters. | timeline |
+| Attempt group | An assistant entry plus all its tool results, treated as one eviction unit so the conversation stays valid. | vs-pi, timeline |
 | Tagged-union edit entries | Format v4 encoding that distinguishes edit kinds by a tag instead of `in` checks. | timeline |
 | Branch / active branch | The current line of conversation; edits are branch-relative. | vs-pi, timeline |
 | Provider-corrected count | Token count reconciled with the provider's actual usage, versus the local estimator. | testing, timeline |

@@ -1,6 +1,6 @@
 # Context tool testing notes
 
-> **Summary.** Two measurements of the `context` tool in practice. (1) A live pi session pruned end-to-end with the tool itself: 85,037 tokens (71%) down to 18,057 (15%), with a verbatim trace of an "omit all tool calls" exchange. (2) A llama.cpp server log showing the real cost of mid-context eviction: breaking the prompt cache forces a full re-prefill of everything after the edit (~83 s for ~18.5k tokens on an M4). Takeaway: the model can see, evict, retrieve, and undo its own memory — the session file is the memory.
+> **Summary.** Three measurements of the `context` tool in practice. (1) A live pi session pruned end-to-end with the tool itself: 85,037 tokens (71%) down to 18,057 (15%), with a verbatim trace of an "omit all tool calls" exchange. (2) A llama.cpp server log showing the real cost of mid-context eviction: breaking the prompt cache forces a full re-prefill of everything after the edit (~83 s for ~18.5k tokens on an M4). (3) A second pruning session under the current caps (75,917 → 12,180 tokens), where one `omit` call does the job the 20-target cap forced into splits. Takeaway: the model can see, evict, retrieve, and undo its own memory — the session file is the memory.
 
 *Jargon used across the five context documents is defined in [context-glossary.md](context-glossary.md).*
 
@@ -19,7 +19,7 @@ Observations worth keeping:
 
 - **The nudge tracks the real count down.** It fires from `getContextUsage()` (provider-corrected), so it disappears as soon as edits bring the provider-side count below the threshold — verified live, twice.
 - **Estimator drift is real but not systematic.** One replace reported `freed 10,434` for a 989-token entry (the projection estimator's "before" number); later replaces in the same session reported freed amounts matching the entry's actual size (1,034 and 902 vs 1,121 and 953). Treat single-edit "freed" numbers as approximate; the authoritative count is the next `size` call.
-- **`list` bounding works under load.** A 262-item session lists with `size: 50` in bounded output; the uncapped version would have dumped every line. `size` (one line, ~10 tokens) is the cheap probe between edits.
+- **`list` bounding works under load.** A 262-item session lists with `size: 50` in bounded output; the uncapped version would have dumped every line. `size` (one line, ~10 tokens) is the cheap probe between edits. *(Since `ae2849a16` the cap is 32 items and `list` pages with `offset`/`kind`, so that same session is now several paged calls rather than one large one — each cheaper, the batch costing more round trips.)*
 - **Cost of the tool itself**: the big `list` calls in this session were themselves 1,600–5,000 tokens — the largest single items in the session. Budget one list per edit batch, not per edit.
 
 ### What the exchange actually looked like
@@ -78,6 +78,8 @@ Context: 18057 of 120064 tokens (15%), 102007 free, across 268 items.
 > Current state: 18057 of 120064 tokens (15%), 102007 free, across 268 items — no nudge. What remains visible: user messages and my prose messages (summaries, explanations, demo outputs); the big pull diff result alone was 12,835 tokens and is now omitted.
 
 What this trace shows that the summary bullets above do not: the model **plans before acting** (identifies which entries are prunable, knows the 20-target cap, splits the calls), **pays the list cost knowingly** ("the list itself becomes context too… it's a necessary cost"), **reports honestly** (flags the one non-tool-call entry caught by group expansion instead of hiding it), and **verifies with the cheap probe** (`size`, not another `list`).
+
+> **Numbers in the trace are from 2026-12-09 and are kept verbatim.** Two of them have since changed: the omit cap is **128** (`1d7ed1b17`), so the 13 + 12 split the model planned would now be one call, and `list` caps at **32** items with `offset`/`kind` paging (`ae2849a16`), so `size: 100` no longer returns 100 lines. §3 repeats the same job under the current caps.
 
 ## 2. llama.cpp backend: omitting mid-context forces a re-prefill (Mac M4, Qwen4-35B-A3B-ISTA-IQ3_XXS, 120k window)
 
@@ -145,6 +147,22 @@ Server log from a session running pi with the context tool on a llama.cpp server
 
 (footer.ts: cumulative input tokens ↑, output ↓, cache reads R, cache-hit rate CH, then current context usage vs window.) The session has fed **533k input tokens** through a **120k window** — over 4× the window — while the live context sits at **24.9%**, because projections omit the dead middle. With 99.9% cache-hit reads, the repeated prefix is reused instead of re-paid. Eviction is what makes "session longer than context" a non-problem: the window bounds one request, not the session.
 
+## 3. Pruning under the current caps (2026-12-13, `me/context-projection-tool` at `93afdb5bb`)
+
+The same forced-pruning test as §1, run after the cap raise and `list` paging landed. The session was a working session on the branch itself — reading a handoff, running checks and tests, committing — so the growth was organic even though the pruning was not.
+
+- Started at **75,917 tokens**. One `omit` call naming the earlier turns' tool-result ids dropped **94 items** (each result expanding to its issuing assistant entry): 75,917 → **18,085**, reported `freed 57,832`. Under the 20-target cap this was the job of §1 — several split calls; here it was one.
+- Working resumed and the context grew back to 26,381 across the checks and test runs. A second `omit` naming five ids dropped **9 items** (the four paged listings plus the omit confirmation itself): 26,381 → **12,180**, `freed 14,201`.
+- Ended at **13,623 of 120,064 (11%)** after the verification calls of the turn.
+
+Observations:
+
+- **The running-request rule is absolute.** The current turn's own `omit` and `size` results cannot be edited, so cleanup can never be total: every prune call re-adds itself. The model states this rather than pretending the context is empty.
+- **Read-only items survive every prune.** The system entry (6,384 tokens) is listed as read-only and is not an edit target, so it is the floor under the projection — a fixed cost no amount of pruning removes.
+- **`search` is the retrieval route for what was dropped**, and its scope is editable kinds only (`44cad9c5a`): a compaction summary or a bash execution is listed but not searchable.
+
+What this does not add to §1: it is again forced pruning, and the `freed` figures are the projection estimator's own numbers, subject to the same drift.
+
 ## Takeaway: the model handles its own memory
 
 The pieces together are a paradigm shift in small scope: the model can see how much context is available (`size`, the total line, the nudge), evict what it judges dead (`omit`, `replace`), retrieve from material it dropped (`search`, including omitted entries), and undo (`restore`) — with the history itself untouched and every edit reversible. No new memory system, no side storage: the session file *is* the memory, and the model gets read/write access to its own projection of it.
@@ -156,4 +174,5 @@ What this does *not* yet show: organic pruning (the model choosing what is dead,
 ## Reproducing
 
 - Section 1: any pi session with `+context`; watch the nudge and `freed` numbers across a few omit/replace calls; compare `size` before and after.
+- Section 3: the same as section 1 on the branch after the cap raise — prune a working session and watch one `omit` call carry the whole batch, then note which items cannot be pruned (the running request, the read-only system entry).
 - Section 2: run pi against llama.cpp (`--provider llama.cpp`, server on the default port), let a session grow past a few requests, then `omit` a mid-history region and read the server log: look for `select ... LCP similarity`, the `prompt processing` progress lines, and `prompt eval time` on the next request. Cache eviction warnings (`making room for prompt cache entry`) appear when several cached prefixes compete for slot memory.
