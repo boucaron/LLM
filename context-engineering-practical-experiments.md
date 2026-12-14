@@ -494,6 +494,46 @@ conversation → conversation → conversation → ...
 
 Even better, you can extend it with the description of the task, the requirements and so on.
 
+## Delegating to a child session: what building it showed
+
+The concepts above stop being theoretical once a runtime implements them. pi grew an example that does
+exactly this: a tool hands a task to a **child session inside the parent's own process** (no fork, no
+child OS process), the child gets a fresh history, and only its final text returns to the parent
+transcript. Building it produced four findings that generalise beyond pi.
+
+**A child does not inherit the parent's model providers.** The child builds its own model runtime, and
+that runtime only knows the built-in providers. A model whose provider an extension registers — pi's
+llama.cpp extension, or any custom provider — fails in the child with "No API key found" while the
+parent runs fine on it. The asymmetry is in the harness: the service-level session builder drains an
+extension runtime's pending provider registrations into its own runtime, while the SDK-style session
+entry point does not. Composing sessions in-process therefore inherits nothing the parent's extensions
+registered, and the fix is to copy the registrations across explicitly. The general lesson: **a child
+session is only as capable as what you hand it.** Credentials survive the copy (they come from the auth
+file), capabilities do not.
+
+**Visibility does not have to cost context.** The parent needs to see what the child is doing — its
+thinking, its tool calls, its output — but the whole point of delegation is that this work does not
+enter the parent's window. The distinction that matters: tool-result *details* persist in the
+transcript, while a *widget* is display state. So the activity went to a widget rendered above the
+editor, and the transcript kept only the final answer. The accepted price is that nothing of the child's
+process survives the run in the parent's history — you either pay context for the trace, or you lose it.
+
+**What one delegation cost, measured.** On a local model (4.1 tokens/s), asking the parent to delegate
+"count the TypeScript files in `src`" produced the answer in one line for a session total of 13,103
+tokens (561 in, 135 out, 12,407 cache read) over 33.3 seconds. The child's own token spend was **not**
+reported to the parent at all — no aggregation happened. For a local budget that is both the appeal and
+the blind spot: the parent stays small, but it cannot tell what the child cost.
+
+**A recursion bound has to be reachable, or it is decoration.** The child was bounded by a depth passed
+at each call, refusing to spawn past depth 3. In practice the child never received the delegate tool
+again, because extensions are discovered from fixed directories and not from the command-line flag that
+loaded the parent's copy. The guard was real but unreachable by prompting — only a test could walk the
+chain. A bound nobody can reach is not a bound; either give the child the tool (and accept recursion)
+or say plainly that the limit is a contract, exercised in tests.
+
+> **Delegation buys a small parent context and pays for it in what the parent can no longer see: the
+> child's process, its cost, and its capabilities. Decide which of the three you are willing to lose.**
+
 ## Information lifecycle management
 
 This is probably something missing and really important concept.
@@ -741,3 +781,4 @@ without repeating completed steps.
 
 20/08/2026: First Draft and various iterations
 18/09/2026: Add Handoff as alternative to Compaction
+13/12/2026: Add "Delegating to a child session", from building the in-process delegate tool in pi
