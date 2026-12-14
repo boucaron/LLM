@@ -354,11 +354,11 @@ The gap is mostly paper §2, §10–13, §15–18, §26–31 restating the same 
 
 # Handoff
 
-This file lives in the LLM experiments repo (`/Users/boucaron/dev/LLM/`), next to the primitives draft it compares against. It was moved here from outside the pi repo; nothing is staged or committed yet.
+This file lives in the llm-system-lab repo (`/Users/boucaron/dev/llm-system-lab/`), next to the primitives draft it compares against. It was moved here from outside the pi repo; nothing is staged or committed yet.
 
 ## Done
 
-- Read the paper (`https://github.com/boucaron/LLM/blob/main/context-engineering-primitives.md`, 1,090 lines) and the two pi commits behind the shipped `context` tool: `466db0fec` on `origin/main` (projection layer) and `066bb67cc` on `me/context-projection-tool` (the tool itself).
+- Read the paper (`https://github.com/boucaron/llm-system-lab/blob/main/context-engineering-primitives.md`, 1,090 lines) and the two pi commits behind the shipped `context` tool: `466db0fec` on `origin/main` (projection layer) and `066bb67cc` on `me/context-projection-tool` (the tool itself).
 - Wrote this document: sections A–H walk the paper's §0–31 against pi's implementation, marking covered / not covered / better in pi / build vs drop.
 - Resolved two open questions:
   - **Q1 — may `call` target omitted entries?** Neither. Search over the session branch covers dropped-material retrieval for no request and no reading, so `call` has no unique case (§H).

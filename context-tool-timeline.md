@@ -39,4 +39,4 @@ Repo: [boucaron/pi](https://github.com/boucaron/pi) (fork of earendil-works/pi),
 
 Branch `me/context-projection-tool` is merged with main (`c33becf9d`), tests and build green, pushed to the fork and pinned by tag `context-projection-tool-2026-12`. The fork branch is at `93afdb5bb` (2026-12-13, pushed); the tag `context-projection-tool-2026-12` still pins `c33becf9d`. The branch also carries `08136be97`, an unrelated Chord fix that rode along on the same push. Tool surface after all commits: `list` (required `size` capped at 32, optional `offset`, `kind`, `includeOmitted`), `size`, `omit` (128 targets), `replace`, `restore` (32 targets), `search` (10 matches) — six actions, one flat schema with nine parameters.
 
-This file lives in the LLM experiments repo (`/Users/boucaron/dev/LLM/`). Nothing here is staged or committed yet.
+This file lives in the llm-system-lab repo (`/Users/boucaron/dev/llm-system-lab/`). Nothing here is staged or committed yet.

@@ -1,4 +1,4 @@
-# LLM — Local LLM Experiments
+# llm-system-lab — Local LLM Experiments
 
 Two threads in one repo, measured on real hardware:
 
