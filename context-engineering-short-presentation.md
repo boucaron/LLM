@@ -8,8 +8,8 @@ class: text-center
 
 # Context Engineering for AI Coding Agents
 
-### Beyond the context window.
-
+### Beyond the context window with *Model Dynamic Context Control*
+###
 ### Julien BOUCARON 16th December 2026
 
 ---
@@ -98,7 +98,7 @@ The agent writes progress and decisions into a separate ledger. A new session re
 
 ---
 
-# Approach 3: Dynamic context control
+# My contribution: Model Dynamic Context Control
 
 ## Let the LLM manage its working context.
 
@@ -106,59 +106,71 @@ The harness provides context-management tools.
 
 The LLM can:
 
-- **Hide** information that isn't currently needed.
-- **Search** information that has been hidden.
-- **Restore** information when needed.
-- **Rewrite** information to replace outdated or less useful content.
+- **Hide** — Exclude information from the active context.
+- **Search** — Find information in the session.
+- **Restore** — Bring omitted information back.
+- **Rewrite** — Replace outdated or less useful information.
 
-The session history is retained. The active context becomes a manageable view of that history.
 **The session stores what happened. The projection determines what the model sees.**
 
+---
+
+# My contribution: Benefits and trade-offs
+
+## Flexible context, without starting over.
+
 **Advantages**
+
 - Keep the same session.
 - Preserve knowledge without exposing everything.
 - Retrieve previous information instead of repeating investigations.
 - Control context size dynamically.
 
 **Issues**
+
 - The LLM must make good decisions.
 - Hidden information can become relevant.
 - Context changes can break prompt-cache reuse.
 - Searching and restoring information also have a cost.
 
-
 ---
-
 
 # Implementation: Context as a projection
 
-## The session is the source of truth. Context is a projection.
+## The session is the source of truth.
 
 Pi maintains a session containing the conversation history.
-I added a context-management tool that lets the LLM manipulate
-what is exposed to the model.
 
-**The LLM can:**
+Context is a projection of that session: it determines which entries are exposed to the LLM.
 
-- **List** — Inspect the current context and its entries.
-- **Omit** — Remove entries from the active context.
-- **Restore** — Bring previously omitted entries back.
+The implementation separates two things:
+
+- **Session** — Retains the conversation and its entries.
+- **Context** — Defines the information currently visible to the model.
+
+**Omitting information doesn't mean deleting knowledge.**
+
+---
+
+# Implementation: Context management tools
+
+## The LLM manipulates its own context.
+
+I extended Pi with tools that allow the LLM to manipulate session entries.
+
+- **List** — Inspect context entries.
+- **Omit** — Exclude entries from the active context.
+- **Restore** — Bring omitted entries back.
 - **Replace** — Rewrite entries with more useful information.
-- **Search** — Find information in the session, including omitted entries.
+- **Search** — Find information, including omitted entries.
 
-### How it works
+### The flow
 
 Session history → Context edits → Context projection → LLM
 
-- The session remains available as the source of truth.
-- Context edits control which information is exposed.
-- Omitted information can be restored.
-- Rewritten information replaces the previous version in the projection.
+**Context management happens through ordinary tool calls.**
 
-**The model manages its working context through ordinary tool calls.**
-
-[Implementation: Pi context management](https://github.com/boucaron/pi/tree/me/context-call-return-tool)
-
+[Implementation: Pi context management](https://github.com/boucaron/pi/tree/me/context-call-return-tool) [https://github.com/boucaron/pi/tree/me/context-call-return-tool](https://github.com/boucaron/pi/tree/me/context-call-return-tool)
 
 ---
 
@@ -166,24 +178,38 @@ Session history → Context edits → Context projection → LLM
 
 ## Delegate work, get back results.
 
-A parent agent delegates a task with:
+A parent agent delegates a task to an independent subagent.
+
+Each delegation defines:
 
 - **Objective:** What needs to be done?
 - **Expected return:** What should come back?
 
-Subagents work independently and report their findings.
+Subagents work independently and report their findings to the parent.
+
+**The parent delegates the work, the subagent handles the task.**
+
+---
+
+# Subagents: Benefits and trade-offs
+
+## Parallel work comes with coordination costs.
 
 **Advantages**
-- Larger tasks can be split into smaller ones.
-- The parent carries less working context.
-- Focused agents can improve result quality.
-- Independent tasks can run in parallel.
+
+- Split larger tasks into smaller ones.
+- Reduce the parent's working context.
+- Improve quality through focused investigation.
+- Execute independent tasks in parallel.
 
 **Issues**
+
 - Delegation and coordination have a cost.
 - Agents may duplicate work.
 - Results can conflict or become inconsistent.
-- Findings need to be integrated and validated.
+- Findings must be integrated and validated.
+
+**Delegation saves context, but orchestration requires work.**
 
 ---
 
@@ -208,11 +234,11 @@ More agents do not automatically mean more productivity.
 
 # Three approaches. One challenge.
 
-| | Compaction | Handoff | Dynamic control |
+| | Compaction | Handoff | Model Dynamic Control |
 |---|---|---|---|
 | Context | Summarized | Rebuilt | Managed |
 | Session | Same | New | Same |
-| Cache | Evicted | New cache | Reuse where possible |
+| Cache | Evicted | New cache | Evicted potentially |
 | Knowledge | Compressed | Transferred | Retained |
 
 **Subagents complement all three approaches.**
@@ -237,7 +263,10 @@ A practical exploration of context engineering for agents.
 
 ### A working experiment
 
-A 533K-token session was reduced to 15% of its original size.
+#### Small poc test
+ A 533K-token session was reduced to 15% of its original size, with a 120K-token context.
+#### Multiple days test
+ A 3.7M-token session running with a 120K-token context.
 
 The information wasn't simply deleted: it could be searched and restored.
 
