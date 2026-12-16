@@ -112,6 +112,7 @@ The LLM can:
 - **Rewrite** information to replace outdated or less useful content.
 
 The session history is retained. The active context becomes a manageable view of that history.
+**The session stores what happened. The projection determines what the model sees.**
 
 **Advantages**
 - Keep the same session.
@@ -124,6 +125,40 @@ The session history is retained. The active context becomes a manageable view of
 - Hidden information can become relevant.
 - Context changes can break prompt-cache reuse.
 - Searching and restoring information also have a cost.
+
+
+---
+
+
+# Implementation: Context as a projection
+
+## The session is the source of truth. Context is a projection.
+
+Pi maintains a session containing the conversation history.
+I added a context-management tool that lets the LLM manipulate
+what is exposed to the model.
+
+**The LLM can:**
+
+- **List** — Inspect the current context and its entries.
+- **Omit** — Remove entries from the active context.
+- **Restore** — Bring previously omitted entries back.
+- **Replace** — Rewrite entries with more useful information.
+- **Search** — Find information in the session, including omitted entries.
+
+### How it works
+
+Session history → Context edits → Context projection → LLM
+
+- The session remains available as the source of truth.
+- Context edits control which information is exposed.
+- Omitted information can be restored.
+- Rewritten information replaces the previous version in the projection.
+
+**The model manages its working context through ordinary tool calls.**
+
+[Implementation: Pi context management](https://github.com/boucaron/pi/tree/me/context-call-return-tool)
+
 
 ---
 
