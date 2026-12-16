@@ -460,8 +460,6 @@ But the fundamental change is:
 
 **The goal is to make the right information available when needed.**
 
-Thank you!
-
 ---
 
 # Links
