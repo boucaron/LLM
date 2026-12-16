@@ -1,19 +1,22 @@
 # The context primitives paper, against pi's implementation
 
-> **Summary.** A section-by-section audit of the primitives paper (§0–31) against pi's shipped `context` tool. Verdict per idea: immutable history and the projection are done and better than the paper specifies; `mark`/`deleteMarked`, map/reduce, checkpointing, and the recursion depth limit are dropped; `push` and `call` are deferred; the total token line, a threshold-keyed prune rule, and session search are worth building. Key findings: search covers dropped-material retrieval for no request, so `call` loses its unique case; and the model has no size signal at all today. Built/not-built status below is superseded by `context-tool-timeline.md` — see the banner.
+> **Summary.** A section-by-section audit of the primitives paper (§0–31) against pi's shipped `context` tool. Verdict per idea: immutable history and the projection are done and better than the paper specifies; `mark`/`deleteMarked`, map/reduce and checkpointing are dropped; `push` remains deferred, while `call` — with its recursion depth limit — shipped afterwards on the successor branch as the `delegate` extension ([context-call-return-timeline.md](context-call-return-timeline.md)); the total token line, a threshold-keyed prune rule, and session search are worth building. Key findings: search covers dropped-material retrieval for no request, so `call` loses its unique case; and the model has no size signal at all today. Built/not-built status below is superseded by `context-tool-timeline.md` — see the banner.
 
-*Jargon used across the five context documents is defined in [context-glossary.md](context-glossary.md).*
+*Jargon used across the six context documents is defined in [context-glossary.md](context-glossary.md).*
 
 Working document. Testing notes and measured backend costs: [context-tool-testing-notes.md](context-tool-testing-notes.md); build timeline: [context-tool-timeline.md](context-tool-timeline.md). It walks the paper's own plan (`context-engineering-primitives.md`, sections 0–31) and marks, section by section, what pi already does, what it does not, where pi's implementation is *better* than the paper's design, and what is worth building versus dropping.
 
 > **Status note (added 2026-12-10, updated 2026-12-13).** This document records the state as of `066bb67cc` (2026-12-06): three actions (`list`/`omit`/`replace`), 348 lines of `tool.ts` + `items.ts`. The build items it lists as open — the total token line, the prune rule, search, `restore` (Q6) — all shipped on 2026-12-08/09; see [context-tool-timeline.md](context-tool-timeline.md), which supersedes the built/not-built status below. As of `93afdb5bb` (2026-12-13) the tool is six actions over `tool.ts` 469 + `items.ts` 252 + `search.ts` 54 lines, with `list` paging (`offset`/`kind`, capped at 32 items) and every entry listed read-only or editable. The verdicts and reasoning stand; only the status is stale.
+
+> **Call/return update (added 2026-12-16).** The work continued on [`me/context-call-return-tool`](https://github.com/boucaron/pi/tree/me/context-call-return-tool): `call` shipped as the **`delegate` example extension** — an in-process child session with a constructed context, returning only its final answer — with its `MAX_DEPTH = 3` guard and the child tool-set question live. Commit by commit in [context-call-return-timeline.md](context-call-return-timeline.md). Every verdict below that is conditioned on `call` being deferred (`mark`/`deleteMarked` reasoning is unaffected; items 4, 5 and 6 of the dropped list, §D's recommendation, §E's, and Q3–Q5) should be read with that update; the rest stands unchanged.
 
 **Sources**
 
 | Ref | What it is |
 |---|---|
 | `466db0fec` — *feat: add canonical session context boundaries* (2026-09-21, on `origin/main`) | The projection layer: `buildSessionProjection()`, `projectContextEntry()`, `ContextEditEntry`, `pi.appendContextEdit()`. 3,632 insertions. |
-| `066bb67cc` — *feat(coding-agent): built-in context tool for model-side context projection* (2026-12-06, tip of `me/context-projection-tool`) | The `context` tool: `list` / `omit` / `replace`, model-facing. 1,016 insertions. |
+| `066bb67cc` — *feat(coding-agent): built-in context tool for model-side context projection* (2026-12-06, `me/context-projection-tool`) | The `context` tool: `list` / `omit` / `replace`, model-facing. 1,016 insertions. |
+| `2255abe30` — *feat(coding-agent): example extension delegating a task to an in-process child session* (2026-12-13, on what is now `me/context-call-return-tool`) | The `call`/`return` half, built later: `delegate` — in-process child session, constructed context, answer-only return, `MAX_DEPTH = 3`. 520 insertions; 17 commits in total to `f8c4d1a43`. |
 | `packages/coding-agent/src/extensions/context/{tool,items}.ts` | 199 + 149 lines. |
 | `packages/coding-agent/src/core/session-manager.ts` | Projection, edits, entry types. |
 | `packages/coding-agent/src/core/compaction/` | Automatic compaction, branch summarization, `completeSummarization()`. |
@@ -28,11 +31,11 @@ Working document. Testing notes and measured backend costs: [context-tool-testin
 | `mark()` / `deleteMarked()` scope | Not built | **Drop.** Superseded by explicit ids |
 | Search over the session branch | Not built; retrieval is free to add | **Build.** The retrieval half — see §H |
 | `push(data)` | Not built, but 90% free | **Defer.** Its remaining use is injecting external facts |
-| `call(prompt)` | Not built, precedent in-tree | **Defer, possibly drop.** No case left once search exists — see §H |
-| Recursion depth limit | Not built | **Drop.** Falls away with `call` |
+| `call(prompt)` | Deferred at the time of this audit; **built 2026-12-13** as the `delegate` extension, one level up | **Deferred, then built.** Not `call(targets, prompt)` — a child session with a constructed context; see §H, `context-call-return-timeline.md` |
+| Recursion depth limit | Not built at the time; **built with `call`** as `MAX_DEPTH = 3`, depth passed at the call | **Returned** — see §E |
 | Provider-valid projection | Built, better than the paper specifies | Done |
 | A signal for *when* to evict | Not built; guidance says what, not when | **Build.** Small — see §G |
-| Net cost of a sub-call | Only arises with `call` | Moot unless `call` is built |
+| Net cost of a sub-call | Now arises: the `delegate` child runs its own requests, own compaction | **Confirmed as analysed** — parent cache untouched, result text is the only write-back |
 | Map/reduce, planning, orchestration | Not built | **Drop.** Prompt-level, not runtime |
 
 ---
@@ -166,11 +169,15 @@ Verified in code: `projectContextEntry` returns `[]` for `replacement: null`, so
 
 **Resolved: neither.** The retrieval case is better served by searching the session, which costs no request and needs no reading (§H). With search covering dropped material, restricting `call` to visible items leaves it with no case that `replace` plus a written note does not already cover. See §H for the consequence.
 
+*Revisited 2026-12-16:* the resolution held for **retrieval**, and `call` was built anyway on a different axis — the `delegate` extension gives the child **no parent targets at all** (no ids, no transcript), so Q1 never arises in that design. What delegation buys is **isolation of work** — the parent keeps the answer and loses the trajectory — not retrieval.
+
 **§9 (summarization as just a call).** Agree in principle. Pi already has summarization as a runtime feature independent of the tool: automatic compaction (`DEFAULT_COMPACTION_SETTINGS`: enabled, `reserveTokens: 16384`, `keepRecentTokens: 20000`; `shouldCompact()` at compaction.ts:267) plus `/compact`. A model-facing `call("Summarize…")` on *visible* material largely restates those on demand. Its case is the omitted material above, and nothing else.
 
 **§11–13 (map/reduce, planning, synthesis).** Drop from the runtime. Once `call(targets, prompt)` exists these are prompt strategies. Nothing to build; the paper's own §30 says so.
 
 **Do not build, for now.** Once §H lands, `call(targets, prompt)` has no case left. Drop §11–13 as runtime features regardless: they are prompt strategies.
+
+*What happened instead:* `call` was built three weeks later, one level up — a tool that hands the task to an in-process child session (`2255abe30`), not a runtime `call(targets, prompt)` over chosen ids. §11–13 stayed out of the runtime exactly as recommended: hierarchy appears only as nested delegation the model asks for, bounded at depth 3 and drawn by the parent.
 
 ---
 
@@ -196,6 +203,8 @@ So the depth counter must be threaded by the tool itself — a parameter, or sta
 **§21 (scoped tool visibility).** Partially relevant. Pi's exposure model is about what the *model* sees, not about restricting a child's tool set. If `call` runs a bare completion with no tools, the question does not arise — which is the simpler design and probably the right v1.
 
 **Do.** Depth counter. Skip scoped child tool sets in v1: a `call` that returns text and holds no tools cannot recurse by itself.
+
+*Shipped as (`me/context-call-return-tool`):* the depth counter exists (`MAX_DEPTH = 3`) but never reaches the model — depth is recorded per session manager in a module `WeakMap` before the child session is created, so a child cannot misreport its level and no tool parameter is spent on it. And the scoped-child-tool-set question did turn out to matter, answered by discovery rather than by policy: a child sees the extensions the running pi discovers (agent dir + project), **not** the parent's `-e` paths nor its built-ins — so `context` is absent in the child (`5884225d4`), while the parent's provider registrations are copied so a `llama.cpp` model works there (`b520e340d`).
 
 ---
 
@@ -305,22 +314,24 @@ So the consequence is not "restrict `call`" but "**do not build `call` in v1**."
 | Prune rule keyed to the compaction threshold | `shouldCompact()` (compaction.ts:267) | Small |
 | Search over the active session branch | `getEntries`/`getBranch`, `grep.ts` and `previewOf` as patterns | Small |
 
-Deferred: `push` (its remaining use is injecting external facts), `call` and its depth counter and result-size cap (§H removes its case), and the per-action `details` shape (only needed once `call` exists).
+Deferred: `push` (its remaining use is injecting external facts), `call` and its depth counter and result-size cap (§H removes its case), and the per-action `details` shape (only needed once `call` exists). *Update 2026-12-16:* `call` and its depth counter shipped on `me/context-call-return-tool` as the `delegate` extension; `push` and the **result-size cap** did not — a `delegate` result is deliberately uncapped, and trimming it is left to the parent's own `context` tool.
 
 ### Not covered, deliberately dropped
 
 1. **`mark` / `deleteMarked`.** Duplicated by `omit(targets[])`; the paper calls it sufficient for an initial implementation; it adds a "did the model remember to mark" failure mode.
-2. **Map/reduce, parallel calls, agent graphs, planning.** §11–13 and §30 both say these are later and unnecessary. Once `call(targets, prompt)` exists they are prompt strategies.
+2. **Map/reduce, parallel calls, agent graphs, planning.** §11–13 and §30 both say these are later and unnecessary. Once `call(targets, prompt)` exists they are prompt strategies. *Held:* they stayed prompt strategies — `delegate` runs one child at a time, blocking, with no parallel mode.
 3. **Checkpointing the projection.** §16's speculative optimization; pi rebuilds per request.
-4. **Scoped child tool sets.** §21; moot once `call` is deferred.
-5. **`call`.** Deferred, possibly dropped. With search covering dropped-material retrieval, the only case left is compressing visible material — which `replace` plus a written note already covers. The runtime precedent (`completeSummarization`) stays available if that case ever reappears.
-6. **The recursion depth limit.** Paper §14's main safety constraint. It exists only because `call` recurses; with `call` deferred there is nothing to bound.
+4. **Scoped child tool sets.** §21; moot *as written*, because `call` was deferred when this was written. Not moot once `call` shipped: see §E — a child's tool set is whatever the running pi discovers, and the parent's built-ins are absent there.
+5. **`call`.** Deferred, possibly dropped **at the time of this audit**. With search covering dropped-material retrieval, the only case left is compressing visible material — which `replace` plus a written note already covers. The runtime precedent (`completeSummarization`) stays available if that case ever reappears. *Built later, differently:* `2255abe30` (2026-12-13) made it a model-facing extension whose child context is constructed rather than selected, and whose transcript is discarded — the justification is isolation of work, which the search argument did not remove.
+6. **The recursion depth limit.** Paper §14's main safety constraint. It exists only because `call` recurses; with `call` deferred there is nothing to bound. *Returned with `call`*: `MAX_DEPTH = 3`, recorded at the call.
 
 ### Not covered, and unaddressed in the paper too
 
 1. **Prompt-cache cost of the main request.** Omitting a middle entry invalidates the provider's prefix cache, and the tool's `freed K` is gross, not net. On hosted models the invalidation can cost more than the tokens freed. On local models it applies too — llama.cpp keeps a per-slot prompt cache, and the test session measured it being broken: a mid-context omit forced a full re-prefill of everything after the edit (~18.5k tokens ≈ 83 s at ~230 t/s on an M4). The local cost is prefill time rather than cache-write pricing, but it is real. Measured in [context-tool-testing-notes.md](context-tool-testing-notes.md) §2, which corrects this point's earlier claim that local models have no cache to break. Worth stating, and worth reporting honestly.
 
    The *sub-call* side is settled and cheap: it runs in a **fresh** KV cache over a **constructed** context, so the parent's cache is untouched, the sub-call pays one full pass and keeps nothing. `completeSummarization` already forces `cacheRetention: "none"` with a fresh routing id. One model, one request, one result, back to the caller — **not a sub-agent**, so no child history accumulates and no session fork or usage-attribution machinery is needed beyond one number.
+
+   *Update 2026-12-16:* what shipped is the **sub-agent** form — the `delegate` child is a real session with its own requests, its own compaction and its own history, discarded after the answer. The parent-side claim still holds (the child never touches the parent's prefix cache, and only the result text re-enters the parent); the "one request / no child history / one number" claims do not: a child runs a whole run, and usage attribution became the footer tally (`2a414a491`). See [context-call-return-timeline.md](context-call-return-timeline.md).
 2. **The cost of `list` itself.** Listing a large session spends tokens to save tokens. With `PREVIEW_CHARS = 160` the list is bounded, but the model must call it before editing, so the first edit is never free.
 
 ---
@@ -347,6 +358,8 @@ Questions 3–5 below only matter if `call` is ever built; they are kept as the 
 | Shipped subset at `066bb67cc` (`tool.ts` + `items.ts`) | 348 |
 | Shipped subset at `93afdb5bb` (`tool.ts` 469 + `items.ts` 252 + `search.ts` 54) | 775 |
 | Tests for it at `93afdb5bb` (759 extension + 474 suite) | 1,233 |
+| `call`/`return`, as the `delegate` extension at `f8c4d1a43` (`index.ts` 886 + its own `README.md` 146) | 1,032 |
+| Tests for it at `f8c4d1a43` (`delegate-extension.test.ts`, 69 cases) | 1,747 |
 
 The gap is mostly paper §2, §10–13, §15–18, §26–31 restating the same idea. If the paper is revised toward pi's implementation, most of that goes.
 
@@ -358,7 +371,7 @@ This file lives in the llm-system-lab repo (`/Users/boucaron/dev/llm-system-lab/
 
 ## Done
 
-- Read the paper (`https://github.com/boucaron/llm-system-lab/blob/main/context-engineering-primitives.md`, 1,090 lines) and the two pi commits behind the shipped `context` tool: `466db0fec` on `origin/main` (projection layer) and `066bb67cc` on `me/context-projection-tool` (the tool itself).
+- Read the paper (`https://github.com/boucaron/llm-system-lab/blob/main/context-engineering-primitives.md`, 1,090 lines) and the two pi commits behind the shipped `context` tool: `466db0fec` on `origin/main` (projection layer) and `066bb67cc` on `me/context-projection-tool` (the tool itself). The commits after this audit — the post-tag surface and the `delegate` extension on `me/context-call-return-tool` — are recorded in [context-tool-timeline.md](context-tool-timeline.md) and [context-call-return-timeline.md](context-call-return-timeline.md).
 - Wrote this document: sections A–H walk the paper's §0–31 against pi's implementation, marking covered / not covered / better in pi / build vs drop.
 - Resolved two open questions:
   - **Q1 — may `call` target omitted entries?** Neither. Search over the session branch covers dropped-material retrieval for no request and no reading, so `call` has no unique case (§H).
@@ -381,11 +394,13 @@ Build (nothing begun):
 
 Deferred: `push`, `call`, its depth counter, its result-size cap, the per-action `details` shape. Dropped: `mark`/`deleteMarked`, map/reduce and orchestration, projection checkpointing, scoped child tool sets.
 
+> *Update 2026-12-16:* `call` and its depth counter were built on `me/context-call-return-tool` as the `delegate` example extension (`2255abe30` → `f8c4d1a43`); `push`, the result-size cap and the per-action `details` shape are still unbuilt — a `delegate` result is uncapped by design. The child-tool-set row moved from "dropped" to "answered by discovery": see §E and [context-call-return-timeline.md](context-call-return-timeline.md).
+
 Open decisions:
 
 1. §G — which fraction of the distance to the compaction threshold fires the prune rule, and whether the fired rule carries the `list` output with it.
 2. §H — bounds for search: max matches, characters per hit, X/Y window size. *Decided: 10 matches, 120 characters before and 240 after (`search.ts`).*
 3. Q6 — does the model need `restore`, or is it noise in the action enum?
-4. Q3–Q5 — moot unless `call` is ever built; kept as the record of what to decide then.
+4. Q3–Q5 — moot unless `call` is ever built; kept as the record of what to decide then. *Built 2026-12-13; the decisions taken were:* the child's runtime is fresh but the parent's **provider registrations are copied** in (`b520e340d`), credentials still come from the agent dir's `auth.json`; **one child at a time**, blocking, same cwd as the parent; usage reported through the footer tally rather than the parent's own accounting.
 
-If implementation starts, the repo is `packages/coding-agent` on branch `me/context-projection-tool`; run `npm run check` after code changes, and `test/suite/harness.ts` + the faux provider for suite tests.
+If implementation starts, the repo is `packages/coding-agent` on branch `me/context-projection-tool` (continued on `me/context-call-return-tool`; fork-only context docs in `packages/coding-agent/docs/psi-context.md`, fork changelog in `PSI-CHANGELOG.md`); run `npm run check` after code changes, and `test/suite/harness.ts` + the faux provider for suite tests.

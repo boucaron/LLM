@@ -1,6 +1,6 @@
 # Context glossary
 
-> **Summary.** Shared definitions of the terms used across the five `context-*` documents (`context-engineering-practical-experiments.md`, `context-engineering-primitives.md`, `context-primitives-vs-pi.md`, `context-tool-testing-notes.md`, `context-tool-timeline.md`). One line per term, grouped by theme. The core vocabulary — projection, eviction, nudge, prune, branch — is consistent across all five documents; learning those five terms carries everything else.
+> **Summary.** Shared definitions of the terms used across the six `context-*` documents (`context-engineering-practical-experiments.md`, `context-engineering-primitives.md`, `context-primitives-vs-pi.md`, `context-tool-testing-notes.md`, `context-tool-timeline.md`, `context-call-return-timeline.md`). One line per term, grouped by theme. The core vocabulary — projection, eviction, nudge, prune, branch — is consistent across all six documents; learning those five terms plus `delegate` carries everything else.
 
 ## Core concepts
 
@@ -13,7 +13,7 @@
 | Eviction | Removal of material from the working projection only; reversible, history intact. | all |
 | Supersession | An item's lifecycle state (live / superseded / archived); stale information is a bug. | practical |
 | Progressive disclosure | Pointers and summaries instead of full content; details fetched on demand. | practical |
-| Fork | Branching a context for exploration without polluting the parent. The paper (§7) explicitly rejects fork/merge in favour of an explicitly constructed child context. | practical (vs paper) |
+| Fork | Branching a context for exploration without polluting the parent. The paper (§7) explicitly rejects fork/merge in favour of an explicitly constructed child context — which is what `delegate` implements. | practical (vs paper), call-return |
 | Compaction | Summarizing/compressing history to fit the window; lossy. | practical, vs-pi |
 | Handoff | A continuation-preserving checkpoint; the practical doc's alternative to compaction. | practical |
 | Context boundary | A scoping boundary that keeps unrelated material out of a computation. | practical |
@@ -38,7 +38,20 @@
 | Nudge / prune nudge | A reminder line emitted when context crosses a fraction (default 0.75) of the compaction threshold. | vs-pi, timeline, testing |
 | Compaction threshold | Window-minus-reserve size at which pi auto-compacts. | vs-pi, timeline |
 | Flat schema | One flat JSON schema for tool arguments, compatible with llama.cpp grammars. | vs-pi, timeline, testing |
-| Depth limit (`MAX_DEPTH`) | The paper's recursion bound on nested `call`s; dropped in pi along with `call`. | paper, vs-pi |
+| Depth limit (`MAX_DEPTH`) | The paper's recursion bound on nested `call`s. Deferred with `call` in the projection stage; shipped with it on `me/context-call-return-tool` as `MAX_DEPTH = 3`, recorded per session manager at the call, never a model-facing parameter. | paper, vs-pi, call-return |
+
+## Call / return — the `delegate` extension
+
+| Term | Meaning | Used in |
+|---|---|---|
+| `delegate` | The example extension that builds the paper's `call()`: hand a task to a child session and get its final answer back. | vs-pi, call-return |
+| Child session (in-process) | `SessionManager.inMemory(cwd)` + `createAgentSession()` inside the parent's own process — headless, no fork, no child OS process, nothing written to disk. | call-return |
+| Constructed child context | The child starts from its system prompt plus the pushed instruction only — never the parent's transcript — and its transcript is discarded. | paper, vs-pi, call-return |
+| `task` / `expectation` | The call's two parameters: the work, and the shape/length/fields the caller wants back (the return contract travels with the instruction, since the child cannot see the parent). | call-return |
+| Result passing (vs history passing) | Hand back validated outcomes, not the trajectory that produced them: the answer returns, the child's thinking and tool calls do not. | practical, call-return |
+| Activity relay | Each level reports what it sees to the level above through a registry keyed by session manager, so the parent draws nested levels (`↳`) though the middle sessions have no screen. | call-return |
+| Delegation tally | `delegations n · ↑… ↓…` footer status summing every delegation at every depth, display state only, never written to the transcript. | call-return |
+| `/child` family | `/child` (steer a running child, continue a finished one), `/child-cancel`, `/child-detail` (develop the newest activity line), `/child-log` (write the child's transcript to a file). | call-return |
 
 ## Backend and measurement
 

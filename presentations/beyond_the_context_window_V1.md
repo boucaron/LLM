@@ -335,15 +335,14 @@ I extended Pi with context-management tools.
 
 The LLM can manipulate session entries through ordinary tool calls.
 
-- **List** — inspect context entries.
-- **Omit** — exclude entries from the active context.
-- **Restore** — bring omitted entries back.
-- **Replace** — rewrite entries.
-- **Search** — find information, including omitted entries.
+- **size · list** — measure the active context, then inspect its entries: bounded, paged, with ids and read-only markers.
+- **omit · replace · restore** — exclude entries, shorten one entry, or bring hidden ones back.
+- **search** — find information anywhere in the session, including omitted entries.
+- Append-only edits, and a prune nudge at 75% of the compaction threshold.
 
-Implementation:
+Call / return: the `delegate` extension — a child session with its own context, returning only its answer.
 
-[github.com/boucaron/pi/tree/me/context-call-return-tool](https://github.com/boucaron/pi/tree/me/context-call-return-tool)
+Implementation: [boucaron/pi — `me/context-call-return-tool`](https://github.com/boucaron/pi/tree/me/context-call-return-tool)
 
 ---
 
@@ -369,7 +368,7 @@ The agent does not need to carry every previous investigation in every model cal
 
 # The execution flow
 
-```mermaid {scale: 0.7}
+```mermaid {scale: 0.55}
 flowchart TB
     A["Session history: Accumulated entries"] --> B["Context management: Omit · Search · Restore · Rewrite"]
     B --> C["Context projection: Build active working set"]
@@ -394,7 +393,25 @@ Each delegation defines:
 
 Subagents work independently and report their findings.
 
+**In Pi:** the `delegate` extension runs the child **inside the parent's process**, gives it only its instruction — never the parent's accumulated transcript — and returns only its final answer: the child's tool calls and intermediate steps never re-enter the parent's context. Recursion is bounded at depth 3.
+
 ## **Subagents complement context management; they do not replace it.**
+
+---
+
+# Delegation as implemented in Pi
+
+## The `delegate` extension.
+
+A child session running inside the parent's own process — no fork, no child OS process — started from its system prompt plus one instruction, never the parent's transcript, and discarded once its answer comes back.
+
+- `task`, plus an optional `expectation` for the shape of the return.
+- Depth bounded at 3 by the harness, not supplied by the model.
+- Live activity in a parent widget, nested levels relayed one indent deeper.
+- A footer label for the depth, and a tally of what every delegation costs.
+- `/child`, `/child-cancel`, `/child-detail`, `/child-log` reach the child afterwards.
+
+The panel and the tally are display state: none of it enters the parent's context.
 
 ---
 
@@ -437,6 +454,8 @@ The approach introduces its own engineering challenges:
 - Searching and restoring information have costs.
 - Rewriting entries can lose details.
 - Context changes can disrupt prompt-cache reuse.
+
+Measured on the local harness: one mid-context omission broke the llama.cpp prompt-cache prefix and forced a re-prefill of everything after it — ~18.5k tokens, ~83 s at ~230 tokens/s on an M4 — paid once, against freed tokens on every later request. And a delegated task returns its answer uncapped: the expected return steers what comes back, not how much of it.
 
 We exchange destructive context management for dynamic retrieval and control.
 
@@ -543,6 +562,8 @@ Demonstrated in the proof of concept
 - Token and monetary overhead.
 - Prompt-cache performance.
 - Comparative performance against compaction and handoff.
+- What a delegation costs: the tokens a child spends against the answer that comes back.
+- How much of a delegated answer re-inflates the parent's context, and when it should be pruned.
 
 The experiments demonstrate architectural feasibility. They do not, by themselves, establish that the approach is faster, cheaper or more reliable.
 
@@ -578,6 +599,7 @@ Make everything retrievable.
 # Links & implementation
 
 - **Pi implementation:** [github.com/boucaron/pi/tree/me/context-call-return-tool](https://github.com/boucaron/pi/tree/me/context-call-return-tool)
+- **Context tool and `delegate` documentation:** in that repository — `packages/coding-agent/docs/psi-context.md` and `packages/coding-agent/examples/extensions/delegate/`
 - **LLM System Lab:** [github.com/boucaron/llm-system-lab](https://github.com/boucaron/llm-system-lab)
 
 
@@ -596,4 +618,5 @@ These are useful directions for future evaluation and discussion:
 - How does prompt-cache reuse change?
 - Under what workloads does dynamic control outperform compaction?
 - What safeguards are needed when rewriting session entries?
+- What does a delegation cost, and how deep should delegation be allowed to go?
 

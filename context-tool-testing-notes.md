@@ -2,9 +2,9 @@
 
 > **Summary.** Three measurements of the `context` tool in practice. (1) A live pi session pruned end-to-end with the tool itself: 85,037 tokens (71%) down to 18,057 (15%), with a verbatim trace of an "omit all tool calls" exchange. (2) A llama.cpp server log showing the real cost of mid-context eviction: breaking the prompt cache forces a full re-prefill of everything after the edit (~83 s for ~18.5k tokens on an M4). (3) A second pruning session under the current caps (75,917 → 12,180 tokens), where one `omit` call does the job the 20-target cap forced into splits. Takeaway: the model can see, evict, retrieve, and undo its own memory — the session file is the memory.
 
-*Jargon used across the five context documents is defined in [context-glossary.md](context-glossary.md).*
+*Jargon used across the six context documents is defined in [context-glossary.md](context-glossary.md).*
 
-Companion to [context-primitives-vs-pi.md](context-primitives-vs-pi.md) and [context-tool-timeline.md](context-tool-timeline.md). Two test areas: a live session pruned with the `context` tool itself, and a llama.cpp backend where the pruning's cost is visible in the server log.
+Companion to [context-primitives-vs-pi.md](context-primitives-vs-pi.md) and [context-tool-timeline.md](context-tool-timeline.md). Two test areas: a live session pruned with the `context` tool itself, and a llama.cpp backend where the pruning's cost is visible in the server log. Both areas measure the **projection half only** — the call/return half that landed later on `me/context-call-return-tool` has no measurements yet, see §4.
 
 ## 1. Live session pruning (2026-12-09, `me/context-projection-tool`, pi itself driving the tool)
 
@@ -163,6 +163,20 @@ Observations:
 
 What this does not add to §1: it is again forced pruning, and the `freed` figures are the projection estimator's own numbers, subject to the same drift.
 
+## 4. Not measured yet: the call/return half (2026-12-16, `me/context-call-return-tool`)
+
+The `delegate` extension (17 commits, [context-call-return-timeline.md](context-call-return-timeline.md)) ships with the instrument but no numbers recorded in this repo. What it costs to delegate a task is exactly the quantity this repo exists to measure, and it is measurable with what the extension already exposes:
+
+| To measure | Instrument already there |
+|---|---|
+| Tokens in vs answer out, per delegation | footer tally `delegations n · ↑… ↓…` (and `· Nk cache` once the provider reports cache reads) |
+| How much of a child's prompt a local provider serves from cache | the same tally's cache figure, against a `llama.cpp` server log as in §2 |
+| Parent window growth with and without delegating | `context size` before/after a delegation, and again after pruning the parent with `omit` |
+| Nested delegation cost | a child installed with `pi install` so it can delegate too — the tally already sums every depth |
+| Whether an answer re-entering the parent should be pruned at once | `size` after the tool result lands, then `omit` on the result |
+
+The known leak, stated by the extension's own README and worth measuring rather than assuming: **the returned text is uncapped** — `expectation` steers what comes back, not how much of it, so a child asked for two sentences can re-inflate the parent window the delegation was meant to avoid.
+
 ## Takeaway: the model handles its own memory
 
 The pieces together are a paradigm shift in small scope: the model can see how much context is available (`size`, the total line, the nudge), evict what it judges dead (`omit`, `replace`), retrieve from material it dropped (`search`, including omitted entries), and undo (`restore`) — with the history itself untouched and every edit reversible. No new memory system, no side storage: the session file *is* the memory, and the model gets read/write access to its own projection of it.
@@ -175,4 +189,5 @@ What this does *not* yet show: organic pruning (the model choosing what is dead,
 
 - Section 1: any pi session with `+context`; watch the nudge and `freed` numbers across a few omit/replace calls; compare `size` before and after.
 - Section 3: the same as section 1 on the branch after the cap raise — prune a working session and watch one `omit` call carry the whole batch, then note which items cannot be pruned (the running request, the read-only system entry).
+- Section 4 (not yet run): `pi -e examples/extensions/delegate/index.ts` on the `me/context-call-return-tool` branch, delegate one self-contained task, and read the two footer statuses (`delegate: … (L1)` and `delegations n · ↑… ↓…`) against `context size` before and after. Install the example (`cp -r examples/extensions/delegate .pi/extensions/`) first if the child is meant to delegate further.
 - Section 2: run pi against llama.cpp (`--provider llama.cpp`, server on the default port), let a session grow past a few requests, then `omit` a mid-history region and read the server log: look for `select ... LCP similarity`, the `prompt processing` progress lines, and `prompt eval time` on the next request. Cache eviction warnings (`making room for prompt cache entry`) appear when several cached prefixes compete for slot memory.

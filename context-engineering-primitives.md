@@ -2,7 +2,7 @@
 
 > **Summary.** Proposes four LLM-callable primitives — `mark`/`deleteMarked`, `push`, `call` — over an immutable session history and a working-context projection, so an agent can evict dead material without deleting it and compute over explicitly constructed context. The contribution is the combination, not the ingredients; the design targets small local LLMs, where every token matters. Sections 0–31 lay out the design; sections 29–31 sketch the first Pi implementation. For how pi actually implemented a smaller subset, see `context-primitives-vs-pi.md`.
 
-*Jargon used across the five context documents is defined in [context-glossary.md](context-glossary.md).*
+*Jargon used across the six context documents is defined in [context-glossary.md](context-glossary.md).*
 
 ## Abstract
 

@@ -3,13 +3,13 @@
 Two threads in one repo, measured on real hardware:
 
 - **Local LLM benchmarks** — benchmarking GGUF models with `llama.cpp` on an RTX 5060 Ti 16 GB and a MacBook Air M4 24 GB, with reusable scripts and server configs, plus one-shot HTML generation experiments.
-- **Context engineering for agents** — a practical study, a primitives paper, and its shipped implementation: a 348-line tool that lets the model evict, search and restore its own working context, measured end-to-end on the same local hardware.
+- **Context engineering for agents** — a practical study, a primitives paper, and its shipped implementation in a [pi fork](https://github.com/boucaron/pi/tree/me/context-call-return-tool): a context tool that lets the model evict, search and restore its own working context, plus a call/return extension that runs a task in a child session and returns only its answer, measured end-to-end on the same local hardware.
 
 Also here: two small companion apps (ScopedChat / ScopedChat2) that make the context-projection idea concrete, the **Beyond the Context Window** talk slides, a small library of quick prompts for agent sessions, and a design spec for a harness-side agent progress-reporting tool.
 
 The focus is on **practical usability** of local models (inference speed, memory/VRAM usage, thermal behavior, what agents can actually do on this hardware) rather than model quality comparisons.
 
-**TL;DR:** Benchmarked 20+ GGUF models (7B–35B, dense and MoE) with `llama.cpp` on an RTX 5060 Ti 16 GB and a MacBook Air M4 24 GB: 25–35B MoE models run at **80–105 t/s fully in VRAM** at aggressive quantization, **~137 t/s with MTP**, and **100K–256K context** is possible via Q4 KV-cache + MoE CPU offloading. A 16 GB GPU is a genuinely practical local-LLM machine. On the agent side: a 348-line `context` tool let the model **prune the 533k-token session that built it down to 15%** — eviction, search over dropped material, and restore, reversible, no side storage, on an M4 with a 120k local context — with the llama.cpp cache cost measured from the server log.
+**TL;DR:** Benchmarked 20+ GGUF models (7B–35B, dense and MoE) with `llama.cpp` on an RTX 5060 Ti 16 GB and a MacBook Air M4 24 GB: 25–35B MoE models run at **80–105 t/s fully in VRAM** at aggressive quantization, **~137 t/s with MTP**, and **100K–256K context** is possible via Q4 KV-cache + MoE CPU offloading. A 16 GB GPU is a genuinely practical local-LLM machine. On the agent side: a 348-line `context` tool let the model **prune the 533k-token session that built it down to 15%** — eviction, search over dropped material, and restore, reversible, no side storage, on an M4 with a 120k local context — with the llama.cpp cache cost measured from the server log; and the same fork now carries the call/return half, where a delegated task runs in an in-process child session and **only its answer re-enters the parent's context**.
 
 Update 5/12/2026: the daily driver under test is Qwen4-35B-A3B-Unsloth-IQ3-XXS. Still early stage: waiting for new quants and optimized versions for coding. Throughput is similar to the previous daily drivers, capability is higher, memory usage is higher, and the 24 GB barely fits it. With the 20B N-Gram on disk, it behaves more like a 55B model than a 35B model.
 
@@ -28,6 +28,7 @@ Update 8/12/2026: for everyday use I run Qwen4-35B-A3B-ISTA-IQ3_XXS instead: sma
 ├── context-engineering-primitives.md
 ├── context-primitives-vs-pi.md      # paper vs pi's implementation, section by section
 ├── context-tool-timeline.md        # commit-by-commit record of the implementation
+├── context-call-return-timeline.md # how `call` landed: the delegate child-session extension
 ├── context-tool-testing-notes.md   # live pruning session + measured llama.cpp cache cost
 ├── pi-quick-prompts.md
 ├── agent-progress.md
@@ -125,11 +126,60 @@ message/tool-call/tool-result structure to stay provider-compatible.
 
 ### [Context tool: from paper to implementation](context-primitives-vs-pi.md)
 
-The primitives draft meets a real harness. Three linked documents trace the whole arc, ending in shipped, measured code on the pi agent — tag [`context-projection-tool-2026-12`](https://github.com/boucaron/pi/tree/context-projection-tool-2026-12) on the [`me/context-projection-tool` branch](https://github.com/boucaron/pi/tree/me/context-projection-tool) of my [pi fork](https://github.com/boucaron/pi):
+The primitives draft meets a real harness. Four linked documents trace the whole arc, ending in shipped, measured code on the pi agent — projection stage pinned at tag [`context-projection-tool-2026-12`](https://github.com/boucaron/pi/tree/context-projection-tool-2026-12) on the [`me/context-projection-tool` branch](https://github.com/boucaron/pi/tree/me/context-projection-tool), continued on [`me/context-call-return-tool`](https://github.com/boucaron/pi/tree/me/context-call-return-tool) (below), both on my [pi fork](https://github.com/boucaron/pi):
 
 - **[The context primitives paper, against pi's implementation](context-primitives-vs-pi.md)** — section-by-section comparison of the draft's primitives against what pi actually built: what is covered, where pi is better (reversible eviction by id, provider-validity rules, cost accounting per edit), what is dropped (`mark`/`deleteMarked`, map/reduce), and what the paper never considered (a size signal for the model, and search over dropped material).
 - **[The context tool timeline](context-tool-timeline.md)** — commit-by-commit record of the implementation: `list`/`omit`/`replace`, then the total token line, prune nudge and `search`, then `size`, `restore`, and bounded listing, then the post-tag work (target caps, `list` paging with read-only markers, the search-scope fix). Maps each commit back to the comparison's build list.
 - **[Testing notes](context-tool-testing-notes.md)** — the measurements. A live session pruned with the tool itself (85k → 18k tokens, repeated at 76k → 12k under the current caps), and a llama.cpp backend on an Apple M4 where the server log makes the cost concrete: mid-context eviction breaks the prompt cache prefix and forces a re-prefill at ~230 tokens/s — paid once, against freed tokens on every later request. The same session fed 533k input tokens through a 120k window: the model pruned the session that built the tool, on the smallest platform in this repo.
+- **[The call/return timeline](context-call-return-timeline.md)** — the deferred `call()` primitive landing as the `delegate` example extension: 17 commits building an in-process child session with a constructed context and an answer-only return, its depth guard, its parent-side visibility (widget, footer label, delegation tally), and what that changes in the comparison's verdicts.
+
+### Pi with Context Management — the shipped implementation
+
+The whole arc above runs in my pi fork on the branch
+[`me/context-call-return-tool`](https://github.com/boucaron/pi/tree/me/context-call-return-tool)
+(superset of [`me/context-projection-tool`](https://github.com/boucaron/pi/tree/me/context-projection-tool),
+tag [`context-projection-tool-2026-12`](https://github.com/boucaron/pi/tree/context-projection-tool-2026-12)):
+the projection layer, the built-in `context` tool, and the `call` / `return` half of the draft.
+Fork-only documentation: [`packages/coding-agent/docs/psi-context.md`](https://github.com/boucaron/pi/blob/me/context-call-return-tool/packages/coding-agent/docs/psi-context.md).
+
+**Session projection — append-only, session format v4**
+
+- **`pi.appendContextEdit(targetId, edit)`** — `omit` / `replace` / `restore` one earlier entry on the active
+  branch; raw history, usage, exports and the UI timeline keep the original entry, and `buildSessionProjection()`
+  is what every provider request sends
+- **Provider-validity rules** — omitting an assistant message omits its tool results, restoring brings the whole
+  attempt back; edits are branch-relative, the latest edit per target wins
+- **No side storage** — an omission costs context but stores nothing new
+
+**The built-in `context` tool — six actions, one flat schema** (off by default: `--tools` or `"defaultTools": ["+context"]`)
+
+- **`size`** — the one line giving the tokens the context costs against the model's window
+- **`list`** — required `size` (capped at 32), `offset` paging, `kind` filter, entry ids, read-only markers on the
+  kinds no edit may change, omitted items hidden unless `includeOmitted`
+- **`omit`** (≤ 128 targets) / **`replace`** (shorter content, entry kept) / **`restore`** (≤ 32 targets)
+- **`search`** — literal, case-insensitive over the editable items of the active branch *including omitted ones*,
+  10 matches with a short window around each
+- **Prune nudge** — rides on the `size` line at 75% of the compaction threshold
+  (`contextPruning.enabled` / `.fraction` / `.tokens`)
+
+**Call and return — the deferred `call()` primitive, as the `delegate` example extension**
+
+- **In-process child session** (`SessionManager.inMemory` + `createAgentSession()`) — no fork, no child OS process
+- **Engineered context per child** — system prompt + the pushed instruction only, never the parent's transcript;
+  only the child's final answer returns, its tool calls and intermediate steps do not
+- **Return contract stated by the caller** — `task` plus an optional `expectation` (shape, length, fields)
+- **Depth guard passed at the call** — `MAX_DEPTH = 3`, no model-facing parameter; every level is a uniform child
+  with compaction, the parent's provider registrations copied in (so a `llama.cpp` model works in the child)
+- **Visibility without context cost** — a live TUI widget of the child's activity (thinking, tool calls, output
+  tail, reply; 10 lines, `... N earlier`), nested levels relayed up one indent, a `delegate: <task> (L1)` footer
+  label and a `delegations n · ↑… ↓…` spend tally — all display state, nothing enters the parent transcript
+- **Interaction after the fact** — `/child` (steer a running child, or continue a finished one), `/child-cancel`,
+  `/child-detail`, `/child-log`; cooperative cancel through the tool's `signal` → `child.abort()`
+
+The projection half is measured end to end in [testing notes](context-tool-testing-notes.md); the two halves are
+recorded commit by commit in [context-tool-timeline.md](context-tool-timeline.md) and
+[context-call-return-timeline.md](context-call-return-timeline.md) — the call/return side has **no measurements
+in this repo yet**, only its instrument (the footer tally).
 
 ### ScopedChat — a small POC: the context as a curatable artifact
 
@@ -173,15 +223,17 @@ endpoints routed through Vite's dev proxy so no CORS is needed. TypeScript, Vite
 ## Presentations
 
 ### [Beyond the Context Window](presentations/beyond_the_context_window_V1.md)
-Slide-decomposed Markdown (Marp-compatible) for the talk *Beyond the Context Window — Decoupling session size from context size: Model Dynamic Context Control* (Julien Boucaron, 16 December 2026).
+Slide-decomposed Markdown (Slidev) for the talk *Beyond the Context Window — Decoupling session size from context size: Model Dynamic Context Control* (Julien Boucaron, 16 December 2026).
 The spoken counterpart of the [context engineering](context-engineering-practical-experiments.md) thread: a coding session accumulates more knowledge than any context window can hold, so the agent itself — not just the harness — should decide what stays in its active working context.
+
+> **Last updated 16/12/2026** — 37 slides, brought in step with the shipped implementation: the `context` tool as it now stands (`size` · `list` · `omit` · `replace` · `restore` · `search`, append-only edits, the prune nudge), a new *Delegation as implemented in Pi* slide for the `delegate` call/return extension, the measured prompt-cache cost, and the delegation measurements still missing.
 
 - [`beyond_the_context_window_V1.md`](presentations/beyond_the_context_window_V1.md) — the current version
 - [`beyond_the_context_window_V1.pdf`](presentations/beyond_the_context_window_V1.pdf) — PDF export of the current version
 - [`beyond-the-context-window-V0.md`](presentations/beyond-the-context-window-V0.md) — the earlier draft
 - [`beyond-the-context-window-V0.pdf`](presentations/beyond-the-context-window-V0.pdf) — PDF export of the earlier draft
 
-Both PDFs are Slidev exports of the Markdown sources; regenerate them from the `.md` files when the slides change. See [presentations/README.md](presentations/README.md) for the file list and the export command.
+Both PDFs are Slidev exports of the Markdown sources; regenerate them from the `.md` files when the slides change. See [presentations/README.md](presentations/README.md) for the file list, the deck status and the export command that works on this machine (`@slidev/cli`, not `npx slidev`).
 
 ## Agent practice
 
