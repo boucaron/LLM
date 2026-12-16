@@ -115,16 +115,25 @@ When context reaches a threshold:
 
 1. Summarize the previous history.
 2. Replace the old context with the summary.
-3. Continue working.
+3. Continue working in the same session.
+
+**The past is compressed to make room for the future.**
+
+---
+
+# Compaction: Benefits and trade-offs
+
+## Make room, but lose detail.
 
 **Benefits**
 - Work continues in the same session.
 - Important decisions can survive.
+- No explicit task handoff is required.
 
 **Trade-offs**
-- Details can be lost.
+- Details can be lost during summarization.
 - Investigations may need repeating.
-- Cache reuse can be disrupted.
+- Previous prompt cache reuse can be disrupted.
 
 ---
 
@@ -132,18 +141,29 @@ When context reaches a threshold:
 
 ## Transfer the work.
 
+When context becomes too large:
+
 1. Write progress and decisions into a ledger.
 2. Start a fresh session.
 3. Load the ledger.
 4. Continue the task.
 
+**The knowledge is transferred to a new session.**
+
+---
+
+# Task handoff: Benefits and trade-offs
+
+## Start fresh, but rebuild context.
+
 **Benefits**
 - Clean context.
 - Explicit task boundaries.
 - Progress survives between sessions.
+- Previous work can be documented.
 
 **Trade-offs**
-- Previous context is no longer active.
+- Previous session context is no longer active.
 - Missing details may need reloading.
 - Cache reuse across sessions is not preserved.
 
@@ -167,7 +187,7 @@ This is the idea behind:
 
 ## Four fundamental operations
 
-- **Hide** — Exclude information from the active context.
+- **Omit** — Exclude information from the active context.
 - **Search** — Find information anywhere in the session.
 - **Restore** — Bring previously hidden information back.
 - **Rewrite** — Replace outdated or less useful information.
