@@ -33,7 +33,10 @@ Update 8/12/2026: for everyday use I run Qwen4-35B-A3B-ISTA-IQ3_XXS instead: sma
 ├── agent-progress.md
 ├── presentations/
 │   ├── beyond_the_context_window_V1.md
-│   └── beyond-the-context-window-V0.md
+│   ├── beyond_the_context_window_V1.pdf
+│   ├── beyond-the-context-window-V0.md
+│   ├── beyond-the-context-window-V0.pdf
+│   └── README.md
 ├── llamacpp/
 │   ├── model.ini        # llama-server profiles (hard-coded paths — see relocate.sh)
 │   ├── relocate.sh      # rewrites the model paths for another machine
@@ -174,7 +177,11 @@ Slide-decomposed Markdown (Marp-compatible) for the talk *Beyond the Context Win
 The spoken counterpart of the [context engineering](context-engineering-practical-experiments.md) thread: a coding session accumulates more knowledge than any context window can hold, so the agent itself — not just the harness — should decide what stays in its active working context.
 
 - [`beyond_the_context_window_V1.md`](presentations/beyond_the_context_window_V1.md) — the current version
+- [`beyond_the_context_window_V1.pdf`](presentations/beyond_the_context_window_V1.pdf) — PDF export of the current version
 - [`beyond-the-context-window-V0.md`](presentations/beyond-the-context-window-V0.md) — the earlier draft
+- [`beyond-the-context-window-V0.pdf`](presentations/beyond-the-context-window-V0.pdf) — PDF export of the earlier draft
+
+Both PDFs are Slidev exports of the Markdown sources; regenerate them from the `.md` files when the slides change. See [presentations/README.md](presentations/README.md) for the file list and the export command.
 
 ## Agent practice
 
