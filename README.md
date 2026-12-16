@@ -5,7 +5,7 @@ Two threads in one repo, measured on real hardware:
 - **Local LLM benchmarks** — benchmarking GGUF models with `llama.cpp` on an RTX 5060 Ti 16 GB and a MacBook Air M4 24 GB, with reusable scripts and server configs, plus one-shot HTML generation experiments.
 - **Context engineering for agents** — a practical study, a primitives paper, and its shipped implementation: a 348-line tool that lets the model evict, search and restore its own working context, measured end-to-end on the same local hardware.
 
-Also here: two small companion apps (ScopedChat / ScopedChat2) that make the context-projection idea concrete, a small library of quick prompts for agent sessions, and a design spec for a harness-side agent progress-reporting tool.
+Also here: two small companion apps (ScopedChat / ScopedChat2) that make the context-projection idea concrete, the **Beyond the Context Window** talk slides, a small library of quick prompts for agent sessions, and a design spec for a harness-side agent progress-reporting tool.
 
 The focus is on **practical usability** of local models (inference speed, memory/VRAM usage, thermal behavior, what agents can actually do on this hardware) rather than model quality comparisons.
 
@@ -31,6 +31,9 @@ Update 8/12/2026: for everyday use I run Qwen4-35B-A3B-ISTA-IQ3_XXS instead: sma
 ├── context-tool-testing-notes.md   # live pruning session + measured llama.cpp cache cost
 ├── pi-quick-prompts.md
 ├── agent-progress.md
+├── presentations/
+│   ├── beyond_the_context_window_V1.md
+│   └── beyond-the-context-window-V0.md
 ├── llamacpp/
 │   ├── model.ini        # llama-server profiles (hard-coded paths — see relocate.sh)
 │   ├── relocate.sh      # rewrites the model paths for another machine
@@ -163,6 +166,15 @@ and makes the projection tangible with:
 
 Same local-inference stance as the original: any OpenAI-compatible endpoint, loopback or LAN, with loopback
 endpoints routed through Vite's dev proxy so no CORS is needed. TypeScript, Vitest suite, 0BSD.
+
+## Presentations
+
+### [Beyond the Context Window](presentations/beyond_the_context_window_V1.md)
+Slide-decomposed Markdown (Marp-compatible) for the talk *Beyond the Context Window — Decoupling session size from context size: Model Dynamic Context Control* (Julien Boucaron, 16 December 2026).
+The spoken counterpart of the [context engineering](context-engineering-practical-experiments.md) thread: a coding session accumulates more knowledge than any context window can hold, so the agent itself — not just the harness — should decide what stays in its active working context.
+
+- [`beyond_the_context_window_V1.md`](presentations/beyond_the_context_window_V1.md) — the current version
+- [`beyond-the-context-window-V0.md`](presentations/beyond-the-context-window-V0.md) — the earlier draft
 
 ## Agent practice
 
