@@ -361,15 +361,18 @@ Orchestration is work too.
 
 # Three approaches
 
-## Different ways to manage context limits.
+## Different relationships between session and context.
 
 | | Compaction | Handoff | Dynamic Control |
 |---|---|---|---|
+| Session size | Grows | Starts over | Can grow beyond context |
 | Session | Same | New | Same |
+| Context size | Bounded | Bounded | Bounded |
 | Context | Summarized | Rebuilt | Projected |
 | Knowledge | Compressed | Transferred | Retained |
 | Retrieval | Summary | Ledger | Search / restore |
-| Cache | Prefix changes | New session | May be disrupted |
+
+**Only Dynamic Context Control allows the session to grow independently of the context window.**
 
 Subagents complement all three approaches.
 
