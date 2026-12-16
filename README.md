@@ -5,7 +5,7 @@ Two threads in one repo, measured on real hardware:
 - **Local LLM benchmarks** — benchmarking GGUF models with `llama.cpp` on an RTX 5060 Ti 16 GB and a MacBook Air M4 24 GB, with reusable scripts and server configs, plus one-shot HTML generation experiments.
 - **Context engineering for agents** — a practical study, a primitives paper, and its shipped implementation in a [pi fork](https://github.com/boucaron/pi/tree/me/context-call-return-tool): a context tool that lets the model evict, search and restore its own working context, plus a call/return extension that runs a task in a child session and returns only its answer, measured end-to-end on the same local hardware.
 
-Also here: two small companion apps (ScopedChat / ScopedChat2) that make the context-projection idea concrete, the **Beyond the Context Window** talk slides, a small library of quick prompts for agent sessions, and a design spec for a harness-side agent progress-reporting tool.
+Also here: two small companion apps (ScopedChat / ScopedChat2) that make the context-projection idea concrete, the **Beyond the Context Window** talk slides, **two installable Pi add-ons** — the `delegate` package and a Zenburn theme — a small library of quick prompts for agent sessions, and a design spec for a harness-side agent progress-reporting tool.
 
 The focus is on **practical usability** of local models (inference speed, memory/VRAM usage, thermal behavior, what agents can actually do on this hardware) rather than model quality comparisons.
 
@@ -173,8 +173,11 @@ Fork-only documentation: [`packages/coding-agent/docs/psi-context.md`](https://g
 - **Visibility without context cost** — a live TUI widget of the child's activity (thinking, tool calls, output
   tail, reply; 10 lines, `... N earlier`), nested levels relayed up one indent, a `delegate: <task> (L1)` footer
   label and a `delegations n · ↑… ↓…` spend tally — all display state, nothing enters the parent transcript
-- **Interaction after the fact** — `/child` (steer a running child, or continue a finished one), `/child-cancel`,
+- **Interaction after the fact** — `/child` (steer a child that is still running, or continue a finished one), `/child-cancel`,
   `/child-detail`, `/child-log`; cooperative cancel through the tool's `signal` → `child.abort()`
+
+The extension half has since been extracted from the fork into [`pi-extension-delegate`](https://github.com/boucaron/pi-extension-delegate),
+a 0BSD package that runs on **stock pi 1.10.0 or newer** with no fork at all — see [Pi extensions and themes](#pi-extension-delegate).
 
 The projection half is measured end to end in [testing notes](context-tool-testing-notes.md); the two halves are
 recorded commit by commit in [context-tool-timeline.md](context-tool-timeline.md) and
@@ -280,6 +283,40 @@ Key points of the spec:
 > [context primitives](context-engineering-primitives.md) draft: a progress structure is another form of
 > **externalized state** — durable, cheap-to-update state kept outside the message history instead of
 > being re-derived from it.
+
+## Pi extensions and themes
+
+Small shipped add-ons to the agent, outside the fork.
+
+### [pi-extension-delegate](https://github.com/boucaron/pi-extension-delegate)
+
+The `call` / `return` half of the [context primitives](context-engineering-primitives.md) draft, extracted
+from the fork into its own package (0BSD, versioned tags):
+`pi install git:github.com/boucaron/pi-extension-delegate@v0.1.11`, or `pi -e ./pi-extension-delegate` for a single run.
+
+- **No fork required** — stock pi 1.10.0 or newer: it imports only what `@earendil-works/pi-coding-agent`
+  exports publicly (the floor is `pi.appendUsage()`, new in 1.10.0), declares its two dependencies as
+  `peerDependencies` and carries none of its own, and brings its own token formatter and usage reader
+  instead of reaching for helpers the footer keeps private
+- **The same shape as the fork's example** — in-process child session, constructed context, answer-only
+  return, `MAX_DEPTH = 3`, the activity panel and the delegation tally
+  ([design record](context-call-return-timeline.md))
+- **Made for a single-slot machine** — one child at a time, blocking, deliberately: no parallel agent
+  execution, so a `llama.cpp` server that handles one request at a time never sees two
+
+### [pi-zenburn-theme](https://github.com/boucaron/pi-zenburn-theme)
+
+A [Zenburn](https://github.com/jnurmine/Zenburn) dark theme for pi (MIT) — `zenburn.json`, validated against
+pi's theme schema, painted with Zenburn's own colours, with `green` deliberately mapped to Zenburn's light
+gray so success states read as neutral and the thinking-phase tokens stay blue. It ships with
+`zenburn-background.ts`, because pi only *reads* the terminal background and never sets it: the extension
+paints `#3f3f3f` for the duration of a session and resets it on shutdown. Install by dropping
+`zenburn.json` in `~/.pi/agent/themes/` (then `/reload`), or by naming the repository in the `themes`
+setting of `~/.pi/agent/pi.json`. Its test guards the failure mode that makes pi reject a theme —
+`Variable reference not found`.
+
+The [delegate](#pi-extension-delegate) panel is theme-aware (fork commit `f8c4d1a43`), so delegation
+activity follows whichever theme is active.
 
 ## Benchmark scripts
 
