@@ -148,7 +148,7 @@ What the model needs to work now:
 
 # Context is a projection of the session
 
-```mermaid
+```mermaid {scale: 0.65}
 flowchart TB
     S["SESSION Accumulated information"] --> P["CONTEXT PROJECTION Select what is visible"]
     P --> C["ACTIVE CONTEXT Bounded working set"]
@@ -188,7 +188,7 @@ Context engineering is the discipline of deciding what information the model sho
 
 ## Compress the past to make room for the future.
 
-```mermaid
+```mermaid {scale: 0.7}
 flowchart LR
     A["Large active context"] --> B["Summarize history"]
     B --> C["Replace older detail"]
@@ -213,7 +213,7 @@ flowchart LR
 
 ## Transfer the work to a fresh session.
 
-```mermaid
+```mermaid {scale: 0.7}
 flowchart LR
     A["Current session"] --> B["Write progress / ledger"]
     B --> C["Start new session"]
@@ -351,16 +351,14 @@ Implementation:
 
 ## Example: investigating a complex bug
 
-```mermaid
-flowchart TD
-    A["Explore code and investigate"] --> B["Accumulate findings and tool results"]
-    B --> C["Omit older, less relevant entries"]
-    C --> D["Continue with current working set"]
-    D --> E{"Earlier finding needed?"}
-    E -->|Yes| F["Search omitted session history"]
-    F --> G["Restore relevant information"]
-    G --> H["Continue without repeating investigation"]
-    E -->|No| D
+```mermaid {scale: 0.75}
+flowchart LR
+    A["Explore code<br/>and investigate"] --> B["Accumulate findings<br/>and tool results"]
+    B --> C["Omit older entries,<br/>continue with<br/>current working set"]
+    C --> D{"Earlier finding<br/>needed?"}
+    D -->|Yes| E["Search omitted history,<br/>restore relevant information"]
+    E --> C
+    D -->|No| C
 ```
 
 The agent does not need to carry every previous investigation in every model call.
@@ -371,7 +369,7 @@ The agent does not need to carry every previous investigation in every model cal
 
 # The execution flow
 
-```mermaid
+```mermaid {scale: 0.7}
 flowchart TB
     A["Session history: Accumulated entries"] --> B["Context management: Omit · Search · Restore · Rewrite"]
     B --> C["Context projection: Build active working set"]
