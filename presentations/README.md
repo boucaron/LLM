@@ -18,8 +18,9 @@ The spoken counterpart of the [context engineering](../context-engineering-pract
 V1 last updated **16/12/2026**, in step with the shipped implementation on the [`me/context-call-return-tool`](https://github.com/boucaron/pi/tree/me/context-call-return-tool) branch:
 
 - *Implementation in Pi* lists the tool as it ships — `size` · `list` · `omit` · `replace` · `restore` · `search`, append-only edits, the prune nudge at 75% of the compaction threshold — and names the `delegate` call/return extension.
-- New *Delegation as implemented in Pi* slide: the in-process child session, its constructed context and discarded transcript, the `task` / `expectation` contract, the depth-3 guard, and the parent-side visibility that never enters the parent's context (activity panel, depth label, delegation tally, `/child` commands).
+- New *Delegation as implemented in Pi* slide: the in-process child session, its constructed context and discarded transcript, the `task` / `expectation` contract, the depth-3 guard, and the parent-side visibility that never enters the parent's context (activity panel, depth label, delegation tally, `/child` commands). It also states the constraint that matters on a single-slot local server — one child at a time, blocking — and links the standalone package.
 - *Dynamic Context Control is not free* now carries the measured cache cost: one mid-context omission broke the llama.cpp prefix cache and forced a ~18.5k-token re-prefill (~83 s at ~230 t/s on an M4) — see [context-tool-testing-notes.md](../context-tool-testing-notes.md) §2.
+- *Links & implementation* names both forms of the work: the fork branch for the `context` tool, and [`pi-extension-delegate`](https://github.com/boucaron/pi-extension-delegate) for delegation on stock pi.
 - *What remains to be measured?* and the appendix ask for the delegation numbers still missing from this repo ([context-call-return-timeline.md](../context-call-return-timeline.md) closes with them).
 
 V0 is kept as the earlier draft and is not updated.

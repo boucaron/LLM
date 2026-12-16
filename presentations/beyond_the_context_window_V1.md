@@ -403,7 +403,7 @@ Subagents work independently and report their findings.
 
 ## The `delegate` extension.
 
-A child session running inside the parent's own process — no fork, no child OS process — started from its system prompt plus one instruction, never the parent's transcript, and discarded once its answer comes back.
+A child session inside the parent's own process — no fork, no child OS process — started from its system prompt plus one instruction, never the parent's transcript, and discarded once its answer comes back.
 
 - `task`, plus an optional `expectation` for the shape of the return.
 - Depth bounded at 3 by the harness, not supplied by the model.
@@ -411,7 +411,9 @@ A child session running inside the parent's own process — no fork, no child OS
 - A footer label for the depth, and a tally of what every delegation costs.
 - `/child`, `/child-cancel`, `/child-detail`, `/child-log` reach the child afterwards.
 
-The panel and the tally are display state: none of it enters the parent's context.
+The panel and the tally are display state: none of it enters the parent's context. One child at a time, blocking — a single-slot local server never sees two requests.
+
+Also published for stock pi as a standalone package: [boucaron/pi-extension-delegate](https://github.com/boucaron/pi-extension-delegate).
 
 ---
 
@@ -599,7 +601,8 @@ Make everything retrievable.
 # Links & implementation
 
 - **Pi implementation:** [github.com/boucaron/pi/tree/me/context-call-return-tool](https://github.com/boucaron/pi/tree/me/context-call-return-tool)
-- **Context tool and `delegate` documentation:** in that repository — `packages/coding-agent/docs/psi-context.md` and `packages/coding-agent/examples/extensions/delegate/`
+- **Context tool documentation:** in the Pi repository — `packages/coding-agent/docs/psi-context.md`
+- **`delegate` for stock pi, as a package:** [github.com/boucaron/pi-extension-delegate](https://github.com/boucaron/pi-extension-delegate)
 - **LLM System Lab:** [github.com/boucaron/llm-system-lab](https://github.com/boucaron/llm-system-lab)
 
 
