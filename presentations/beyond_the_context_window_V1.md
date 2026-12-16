@@ -324,6 +324,7 @@ The session retains the information.
 The context determines what the model sees.
 
 ## Manage visibility, not retention.
+
 ---
 
 # Implementation in Pi
@@ -399,9 +400,9 @@ Subagents work independently and report their findings.
 
 ---
 
-# Parallel agents and coordination costs
+# Parallel agents: productivity benefits
 
-## More agents do not automatically mean more productivity.
+**More agents can increase productivity when tasks are independent.**
 
 **Benefits**
 
@@ -410,6 +411,14 @@ Subagents work independently and report their findings.
 - Improve focused investigation.
 - Execute independent tasks in parallel.
 
+**Key takeaway:** Parallelism helps distribute work and accelerate execution.
+
+---
+
+# Parallel agents: coordination costs
+
+**More agents also introduce coordination overhead.**
+
 **Trade-offs**
 
 - Delegation and coordination overhead.
@@ -417,7 +426,7 @@ Subagents work independently and report their findings.
 - Conflicting findings or changes.
 - Results require integration and validation.
 
-## Orchestration is work too.
+**Key takeaway:** Orchestration is work too.
 
 ---
 
@@ -516,12 +525,18 @@ The session continued to accumulate information without requiring all of it to f
 
 ## Session size and context size are independent dimensions.
 
-**Demonstrated in the proof of concept**
+Demonstrated in the proof of concept
 
 - Large retained sessions.
 - Bounded active context.
 - Search and restoration of omitted information.
 - Continued knowledge accumulation.
+
+---
+
+# What remains to be measured?
+
+## Architectural feasibility does not establish performance.
 
 **Important areas for further measurement**
 
@@ -567,7 +582,6 @@ Make everything retrievable.
 - **Pi implementation:** [github.com/boucaron/pi/tree/me/context-call-return-tool](https://github.com/boucaron/pi/tree/me/context-call-return-tool)
 - **LLM System Lab:** [github.com/boucaron/llm-system-lab](https://github.com/boucaron/llm-system-lab)
 
-**Thank you.**
 
 ## Questions?
 
@@ -585,4 +599,3 @@ These are useful directions for future evaluation and discussion:
 - Under what workloads does dynamic control outperform compaction?
 - What safeguards are needed when rewriting session entries?
 
-Remove the remaining presentation markupClarify the requested output format
