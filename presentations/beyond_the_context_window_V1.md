@@ -283,22 +283,47 @@ Replace entries with updated or more useful information.
 
 ## The model dynamically manages its own working set.
 
+---
+
 # Hiding is not deleting
+
+## Separate information retention from context visibility.
 
 **RETENTION**
 
 What remains available in the session.
 
-Accumulated information is preserved.
+- Accumulated information is preserved.
+- Previous investigations remain accessible.
+- Omitted entries are not deleted.
 
 **VISIBILITY**
 
 What is currently exposed to the model.
 
-Only a selected working set is active.
+- Only a selected working set is active.
+- Irrelevant information can be omitted.
+- Relevant information can be restored when needed.
+
+---
+
+# The key principle
 
 ## Information can leave the context without leaving the session.
 
+**SESSION**
+
+The complete accumulated history of the agent's work.
+
+**ACTIVE CONTEXT**
+
+A selected subset of that history, exposed to the model.
+
+The session retains the information.
+
+The context determines what the model sees.
+
+## Manage visibility, not retention.
 ---
 
 # Implementation in Pi
@@ -325,7 +350,7 @@ Implementation:
 
 ## Example: investigating a complex bug
 
-```
+```mermaid
 flowchart TD
     A["Explore code and investigate"] --> B["Accumulate findings and tool results"]
     B --> C["Omit older, less relevant entries"]
@@ -345,15 +370,11 @@ The agent does not need to carry every previous investigation in every model cal
 
 # The execution flow
 
-```
+```mermaid
 flowchart TB
-    A["Session history
-Accumulated entries"] --> B["Context management
-Omit · Search · Restore · Rewrite"]
-    B --> C["Context projection
-Build active working set"]
-    C --> D["LLM
-Reason and choose next action"]
+    A["Session history: Accumulated entries"] --> B["Context management: Omit · Search · Restore · Rewrite"]
+    B --> C["Context projection: Build active working set"]
+    C --> D["LLM: Reason and choose next action"]
     D -->|New tool calls and findings| A
 ```
 
