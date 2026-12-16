@@ -1,0 +1,224 @@
+
+---
+theme: default
+title: Context Engineering for AI Coding Agents
+info: Managing context, knowledge and work in agentic systems
+class: text-center
+---
+
+# Context Engineering for AI Coding Agents
+
+### Beyond the context window.
+
+### Julien BOUCARON 16th December 2026
+
+---
+
+# The basics
+
+- **LLM** — The brain. It reads, reasons and makes decisions.
+- **Harness** — The environment. It provides tools, instructions and manages interactions.
+- **Context** — The information the LLM can currently see and use.
+- **Cache** — Reuses previously processed input to save time and cost.
+
+The LLM does the thinking. The harness manages the environment.
+
+---
+
+# The problem
+
+## Context keeps growing. Its size is limited.
+
+During a coding task, the agent accumulates:
+
+- Instructions and conversation history
+- Files and code
+- Decisions and investigation results
+- Intermediate work and temporary findings
+
+Eventually, the context reaches its limit.
+
+**How do we make room without losing knowledge, wasting cache or repeating work?**
+
+---
+
+# Context Engineering
+
+## Context is a working set, not a history.
+
+The goal isn't to keep everything in front of the model.
+
+The goal is to provide the right information, at the right time.
+
+Context engineering includes:
+
+- **Selection** — Keep what matters.
+- **Filtering** — Remove duplicates and outdated information.
+- **Progressive disclosure** — Reveal details only when needed.
+- **Compression** — Change information into a more useful form.
+- **Isolation** — Keep independent work out of the parent context.
+- **Restoration** — Bring back information when needed.
+
+**Think about context as something to manage, not just something that fills up.**
+
+---
+
+# Approach 1: Compaction
+
+## Summarize the past to make room.
+
+When context reaches a threshold, the harness triggers a summary and replaces the old history.
+
+**Advantages**
+- Work can continue longer.
+- Important decisions can survive.
+
+**Issues**
+- Details can be lost.
+- Files and investigations may need repeating.
+- Previous prompt cache is evicted.
+
+---
+
+# Approach 2: Task handoff
+
+## Pass knowledge to a fresh session.
+
+The agent writes progress and decisions into a separate ledger. A new session reads it and continues.
+
+**Advantages**
+- Clean context.
+- Clear task boundaries.
+- Progress survives between sessions.
+
+**Issues**
+- Previous session cache is lost.
+- Missing details can cause repeated work.
+- Files and data may need to be read again.
+
+---
+
+# Approach 3: Dynamic context control
+
+## Let the LLM manage its working context.
+
+The harness provides context-management tools.
+
+The LLM can:
+
+- **Hide** information that isn't currently needed.
+- **Search** information that has been hidden.
+- **Restore** information when needed.
+- **Rewrite** information to replace outdated or less useful content.
+
+The session history is retained. The active context becomes a manageable view of that history.
+
+**Advantages**
+- Keep the same session.
+- Preserve knowledge without exposing everything.
+- Retrieve previous information instead of repeating investigations.
+- Control context size dynamically.
+
+**Issues**
+- The LLM must make good decisions.
+- Hidden information can become relevant.
+- Context changes can break prompt-cache reuse.
+- Searching and restoring information also have a cost.
+
+---
+
+# A transversal tool: Subagents
+
+## Delegate work, get back results.
+
+A parent agent delegates a task with:
+
+- **Objective:** What needs to be done?
+- **Expected return:** What should come back?
+
+Subagents work independently and report their findings.
+
+**Advantages**
+- Larger tasks can be split into smaller ones.
+- The parent carries less working context.
+- Focused agents can improve result quality.
+- Independent tasks can run in parallel.
+
+**Issues**
+- Delegation and coordination have a cost.
+- Agents may duplicate work.
+- Results can conflict or become inconsistent.
+- Findings need to be integrated and validated.
+
+---
+
+# Parallel agents & swarms
+
+## More agents, more coordination.
+
+Multiple agents can work simultaneously.
+
+But parallelism introduces:
+
+- Duplicated investigations and work.
+- Shared resources and conflicting changes.
+- Synchronization and dependency issues.
+- More results to review and integrate.
+
+**Orchestration is key, but orchestration is work too.**
+
+More agents do not automatically mean more productivity.
+
+---
+
+# Three approaches. One challenge.
+
+| | Compaction | Handoff | Dynamic control |
+|---|---|---|---|
+| Context | Summarized | Rebuilt | Managed |
+| Session | Same | New | Same |
+| Cache | Evicted | New cache | Reuse where possible |
+| Knowledge | Compressed | Transferred | Retained |
+
+**Subagents complement all three approaches.**
+
+They distribute the work, but introduce coordination costs.
+
+---
+
+# From theory to practice
+
+## Context Engineering in action
+
+[github.com/boucaron/llm-system-lab](https://github.com/boucaron/llm-system-lab)
+
+A practical exploration of context engineering for agents.
+
+- Context as a working set.
+- Reversible eviction, search and restoration.
+- Context projection instead of destructive history editing.
+- Task isolation and result passing.
+- Real-world experiments and cache-cost measurements.
+
+### A working experiment
+
+A 533K-token session was reduced to 15% of its original size.
+
+The information wasn't simply deleted: it could be searched and restored.
+
+---
+
+# The key idea
+
+## Don't throw knowledge away just to make room.
+
+Compaction summarizes it.
+
+Handoff transfers it.
+
+Dynamic context control manages access to it.
+
+Subagents distribute the work.
+
+**The goal: preserve knowledge, reduce repeated work and spend coordination effort where it creates value.**
+
