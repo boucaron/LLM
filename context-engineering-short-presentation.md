@@ -1,193 +1,306 @@
-
 ---
 theme: default
-title: Context Engineering for AI Coding Agents
-info: Managing context, knowledge and work in agentic systems
+title: Beyond the Context Window
+info: Decoupling session size from context size in AI coding agents
 class: text-center
 ---
 
-# Context Engineering for AI Coding Agents
+# Beyond the Context Window
 
-### Beyond the context window with *Model Dynamic Context Control*
-###
-### Julien BOUCARON 16th December 2026
+### Decoupling Session Size from Context Size
+
+**Model Dynamic Context Control**
+
+Julien BOUCARON · 16 December 2026
 
 ---
 
 # The basics
 
-- **LLM** — The brain. It reads, reasons and makes decisions.
-- **Harness** — The environment. It provides tools, instructions and manages interactions.
-- **Context** — The information the LLM can currently see and use.
-- **Cache** — Reuses previously processed input to save time and cost.
+## Three concepts
 
-The LLM does the thinking. The harness manages the environment.
+- **LLM** — The brain. It reads, reasons and makes decisions.
+- **Harness** — The environment. It provides tools and manages interactions.
+- **Context** — The information the LLM can currently see and use.
+
+And one more:
+
+- **Session** — The accumulated history of the agent's work.
 
 ---
 
-# The problem
+# The fundamental constraint
 
-## Context keeps growing. Its size is limited.
+## Sessions grow. Context windows don't.
 
-During a coding task, the agent accumulates:
+During a coding task, an agent accumulates:
 
 - Instructions and conversation history
 - Files and code
 - Decisions and investigation results
-- Intermediate work and temporary findings
+- Tool calls and intermediate findings
 
 Eventually, the context reaches its limit.
 
-**How do we make room without losing knowledge, wasting cache or repeating work?**
+---
+
+# The traditional assumption
+
+## Everything must fit inside the context.
+
+When the context gets full, we have to:
+
+- Compress the history.
+- Start a new session.
+- Transfer knowledge elsewhere.
+- Repeat investigations when information is missing.
+
+**The context window becomes a constraint on the entire session.**
+
+---
+
+# What if that assumption is wrong?
+
+---
+
+# The paradigm shift
+
+## The session can be larger than the context.
+
+**Session** = Everything accumulated during the work.
+
+**Context** = What the model currently sees.
+
+These are two different things.
+
+---
+
+# A different mental model
+
+## Context is a projection of the session.
+
+The session retains the accumulated information.
+
+The context exposes a selected subset to the LLM.
+
+- The session can grow.
+- The context remains bounded.
+- Information can be hidden without being deleted.
+- Information can be searched and restored.
+
+**We don't need to fit everything. We need to expose what matters.**
 
 ---
 
 # Context Engineering
 
-## Context is a working set, not a history.
+## Manage visibility, not just volume.
 
-The goal isn't to keep everything in front of the model.
-
-The goal is to provide the right information, at the right time.
-
-Context engineering includes:
+Context engineering is the discipline of deciding what information the model should see, and when.
 
 - **Selection** — Keep what matters.
-- **Filtering** — Remove duplicates and outdated information.
+- **Filtering** — Exclude duplicates and outdated information.
 - **Progressive disclosure** — Reveal details only when needed.
-- **Compression** — Change information into a more useful form.
-- **Isolation** — Keep independent work out of the parent context.
-- **Restoration** — Bring back information when needed.
-
-**Think about context as something to manage, not just something that fills up.**
+- **Compression** — Replace details with useful summaries.
+- **Isolation** — Keep independent work outside the parent context.
+- **Restoration** — Recover information when relevant.
 
 ---
 
 # Approach 1: Compaction
 
-## Summarize the past to make room.
+## Compress the past.
 
-When context reaches a threshold, the harness triggers a summary and replaces the old history.
+When context reaches a threshold:
 
-**Advantages**
-- Work can continue longer.
+1. Summarize the previous history.
+2. Replace the old context with the summary.
+3. Continue working.
+
+**Benefits**
+- Work continues in the same session.
 - Important decisions can survive.
 
-**Issues**
+**Trade-offs**
 - Details can be lost.
-- Files and investigations may need repeating.
-- Previous prompt cache is evicted.
+- Investigations may need repeating.
+- Cache reuse can be disrupted.
 
 ---
 
 # Approach 2: Task handoff
 
-## Pass knowledge to a fresh session.
+## Transfer the work.
 
-The agent writes progress and decisions into a separate ledger. A new session reads it and continues.
+1. Write progress and decisions into a ledger.
+2. Start a fresh session.
+3. Load the ledger.
+4. Continue the task.
 
-**Advantages**
+**Benefits**
 - Clean context.
-- Clear task boundaries.
+- Explicit task boundaries.
 - Progress survives between sessions.
 
-**Issues**
-- Previous session cache is lost.
-- Missing details can cause repeated work.
-- Files and data may need to be read again.
+**Trade-offs**
+- Previous context is no longer active.
+- Missing details may need reloading.
+- Cache reuse across sessions is not preserved.
 
 ---
 
-# My contribution: Model Dynamic Context Control
+# A different approach
 
-## Let the LLM manage its working context.
+## Keep the session. Change what the model sees.
 
-The harness provides context-management tools.
+Instead of replacing history or starting a new session:
 
-The LLM can:
+**Let the LLM manage its own working context.**
+
+This is the idea behind:
+
+# Model Dynamic Context Control
+
+---
+
+# Model Dynamic Context Control
+
+## Four fundamental operations
 
 - **Hide** — Exclude information from the active context.
-- **Search** — Find information in the session.
-- **Restore** — Bring omitted information back.
+- **Search** — Find information anywhere in the session.
+- **Restore** — Bring previously hidden information back.
 - **Rewrite** — Replace outdated or less useful information.
 
-**The session stores what happened. The projection determines what the model sees.**
+The model dynamically manages its own working set.
 
 ---
 
-# My contribution: Benefits and trade-offs
+# The key distinction
 
-## Flexible context, without starting over.
+## Hiding is not deleting.
 
-**Advantages**
+Traditional approaches often compress or transfer knowledge to make room.
 
-- Keep the same session.
-- Preserve knowledge without exposing everything.
-- Retrieve previous information instead of repeating investigations.
-- Control context size dynamically.
+Dynamic Context Control separates:
 
-**Issues**
+- **Retention** — What the session remembers.
+- **Visibility** — What the model currently sees.
 
-- The LLM must make good decisions.
-- Hidden information can become relevant.
-- Context changes can break prompt-cache reuse.
-- Searching and restoring information also have a cost.
+**Information can leave the context without leaving the session.**
 
 ---
 
-# Implementation: Context as a projection
+# How it works
 
-## The session is the source of truth.
+## Context as a projection
 
-Pi maintains a session containing the conversation history.
+The session is the source of truth.
 
-Context is a projection of that session: it determines which entries are exposed to the LLM.
+The context is built from the session according to the current visibility of its entries.
 
-The implementation separates two things:
+- Session: retains conversation history.
+- Context: exposes selected entries.
+- Projection: determines what reaches the LLM.
 
-- **Session** — Retains the conversation and its entries.
-- **Context** — Defines the information currently visible to the model.
-
-**Omitting information doesn't mean deleting knowledge.**
+**The session doesn't have to fit inside the context window.**
 
 ---
 
-# Implementation: Context management tools
+# Implementation: Pi
 
-## The LLM manipulates its own context.
+## Extend the agent harness.
 
-I extended Pi with tools that allow the LLM to manipulate session entries.
+I extended Pi with context-management tools.
+
+The LLM can manipulate session entries through ordinary tool calls.
 
 - **List** — Inspect context entries.
 - **Omit** — Exclude entries from the active context.
 - **Restore** — Bring omitted entries back.
-- **Replace** — Rewrite entries with more useful information.
+- **Replace** — Rewrite entries.
 - **Search** — Find information, including omitted entries.
 
-### The flow
+---
 
-Session history → Context edits → Context projection → LLM
+# The execution flow
 
-**Context management happens through ordinary tool calls.**
+## Context management happens through tools.
 
-[Implementation: Pi context management](https://github.com/boucaron/pi/tree/me/context-call-return-tool) [https://github.com/boucaron/pi/tree/me/context-call-return-tool](https://github.com/boucaron/pi/tree/me/context-call-return-tool)
+Session history
+
+↓
+
+Context edits
+
+↓
+
+Context projection
+
+↓
+
+LLM
+
+The model decides what to keep visible as the task evolves.
+
+---
+
+# What changes?
+
+## Context limits no longer define session boundaries.
+
+- **Long-running sessions** — Continue beyond context capacity.
+- **Reversible eviction** — Hide without permanently discarding.
+- **On-demand retrieval** — Recover findings instead of repeating work.
+- **Adaptive context** — Adjust the working set as the task evolves.
+- **Knowledge continuity** — Preserve accumulated information.
+
+The context remains bounded. The session doesn't have to.
+
+---
+
+# The trade-offs
+
+## Dynamic control is not free.
+
+- The LLM must make good visibility decisions.
+- Hidden information can become relevant later.
+- Searching and restoring information have costs.
+- Rewriting entries can lose details.
+- Context changes can disrupt prompt-cache reuse.
+
+**We exchange destructive context management for dynamic retrieval and control.**
+
+---
+
+# Prompt caching matters
+
+## Context size is not the only optimization.
+
+Dynamic context management must balance:
+
+- Context relevance.
+- Token consumption.
+- Cache reuse.
+- Retrieval cost.
+- Information preservation.
+
+A smaller context is not automatically cheaper if it causes repeated cache misses or unnecessary retrieval.
 
 ---
 
 # A transversal tool: Subagents
 
-## Delegate work, get back results.
+## Delegate work. Get back results.
 
 A parent agent delegates a task to an independent subagent.
 
 Each delegation defines:
 
-- **Objective:** What needs to be done?
-- **Expected return:** What should come back?
+- **Objective** — What needs to be done?
+- **Expected return** — What should come back?
 
-Subagents work independently and report their findings to the parent.
-
-**The parent delegates the work, the subagent handles the task.**
+Subagents work independently and report their findings.
 
 ---
 
@@ -195,55 +308,50 @@ Subagents work independently and report their findings to the parent.
 
 ## Parallel work comes with coordination costs.
 
-**Advantages**
-
-- Split larger tasks into smaller ones.
+**Benefits**
+- Split large tasks into smaller ones.
 - Reduce the parent's working context.
-- Improve quality through focused investigation.
+- Improve focused investigation.
 - Execute independent tasks in parallel.
 
-**Issues**
-
-- Delegation and coordination have a cost.
-- Agents may duplicate work.
-- Results can conflict or become inconsistent.
-- Findings must be integrated and validated.
-
-**Delegation saves context, but orchestration requires work.**
+**Trade-offs**
+- Delegation and coordination cost.
+- Duplicate investigations.
+- Conflicting findings.
+- Results require integration and validation.
 
 ---
 
-# Parallel agents & swarms
+# Parallel agents and swarms
 
 ## More agents, more coordination.
 
-Multiple agents can work simultaneously.
+Parallelism introduces:
 
-But parallelism introduces:
+- Shared resources.
+- Conflicting changes.
+- Synchronization issues.
+- More results to review.
 
-- Duplicated investigations and work.
-- Shared resources and conflicting changes.
-- Synchronization and dependency issues.
-- More results to review and integrate.
+**More agents do not automatically mean more productivity.**
 
-**Orchestration is key, but orchestration is work too.**
-
-More agents do not automatically mean more productivity.
+Orchestration is work too.
 
 ---
 
-# Three approaches. One challenge.
+# Three approaches
 
-| | Compaction | Handoff | Model Dynamic Control |
+## Different ways to manage context limits.
+
+| | Compaction | Handoff | Dynamic Control |
 |---|---|---|---|
-| Context | Summarized | Rebuilt | Managed |
 | Session | Same | New | Same |
-| Cache | Evicted | New cache | Evicted potentially |
+| Context | Summarized | Rebuilt | Projected |
 | Knowledge | Compressed | Transferred | Retained |
+| Retrieval | Summary | Ledger | Search / restore |
+| Cache | Prefix changes | New session | May be disrupted |
 
-**Subagents complement all three approaches.**
-
-They distribute the work, but introduce coordination costs.
+Subagents complement all three approaches.
 
 ---
 
@@ -251,38 +359,92 @@ They distribute the work, but introduce coordination costs.
 
 ## Context Engineering in action
 
+**GitHub:**
+
 [github.com/boucaron/llm-system-lab](https://github.com/boucaron/llm-system-lab)
 
-A practical exploration of context engineering for agents.
+A practical exploration of:
 
 - Context as a working set.
-- Reversible eviction, search and restoration.
-- Context projection instead of destructive history editing.
-- Task isolation and result passing.
-- Real-world experiments and cache-cost measurements.
-
-### A working experiment
-
-#### Small poc test
- A 533K-token session was reduced to 15% of its original size, with a 120K-token context.
-#### Multiple days test
- A 3.7M-token session running with a 120K-token context.
-
-The information wasn't simply deleted: it could be searched and restored.
+- Reversible eviction.
+- Search and restoration.
+- Context projection.
+- Task isolation.
+- Cache and cost measurements.
 
 ---
 
-# The key idea
+# Experiment 1: Proof of concept
 
-## Don't throw knowledge away just to make room.
+## 533K tokens in the session.
 
-Compaction summarizes it.
+**120K tokens in the active context.**
 
-Handoff transfers it.
+Approximately 22.5% of the session size exposed to the model.
 
-Dynamic context control manages access to it.
+Information was not simply deleted.
+
+It could be searched and restored.
+
+---
+
+# Experiment 2: Multiple days
+
+## A 3.7M-token session.
+
+**120K-token active context.**
+
+A session-to-context ratio of approximately **30.8×**.
+
+The session continued to accumulate information without requiring all of it to fit into the context.
+
+---
+
+# What does this demonstrate?
+
+## Session size and context size are independent dimensions.
+
+The context window remains finite.
+
+But the accumulated session can grow far beyond it.
+
+The agent can selectively access its history instead of carrying the entire history in every prompt.
+
+---
+
+# Rethinking context limits
+
+## The fundamental paradigm shift.
+
+Compaction compresses the past.
+
+Handoff transfers the work.
+
+Dynamic Context Control manages visibility.
 
 Subagents distribute the work.
 
-**The goal: preserve knowledge, reduce repeated work and spend coordination effort where it creates value.**
+But the fundamental change is:
 
+**We no longer need to fit everything the agent knows into what the model can currently see.**
+
+---
+
+# Beyond the Context Window
+
+## The context is a working set.
+
+## The session is the accumulated knowledge.
+
+**The goal is not to remember everything at once.**
+
+**The goal is to make the right information available when needed.**
+
+Thank you!
+
+---
+
+# Links
+
+- [Model Dynamic Context Control — Pi implementation](https://github.com/boucaron/pi/tree/me/context-call-return-tool)
+- [LLM System Lab — Experiments](https://github.com/boucaron/llm-system-lab)
