@@ -1,0 +1,77 @@
+% 04-design.tex — the projection model: immutable history, edits, validity rules, trigger.
+
+\section{Design}\label{sec:design}
+
+\subsection{Immutable history, materialized view}
+
+The session is an event log. Every entry --- user message, assistant message, tool call, tool result,
+system entry --- is appended once and never rewritten. The context is a \emph{materialized view} over
+that log: for each request, the harness walks the log and projects it, dropping entries the projection
+rules exclude and substituting replacements for edited ones.
+
+This is the load-bearing decision. Eviction is not a mutation of history but an \emph{edit} on history:
+an append-only record saying ``entry $i$ is no longer visible''. The view is recomputed from the log on
+every request, so the projection is always consistent with the log, and an eviction is undone by
+appending the opposite edit rather than by repairing damage.
+
+\subsection{Addressability}
+
+The model must be able to name what it removes. Two designs were considered:
+
+\begin{itemize}
+  \item \textbf{Marker scopes.} The model opens a scope, works, then deletes everything since. It spares
+        the model from naming ids, but it depends on the model calling \emph{before} the work it wants to
+        discard. Nothing makes an LLM do that reliably, and a model that forgets leaks the whole session
+        into context --- the exact failure the mechanism exists to prevent.
+  \item \textbf{Explicit ids.} The model lists entries with ids, kinds, token counts, and a short
+        preview, then names the ids to remove. One round trip, checkable, and the model sees the cost of
+        each item before choosing.
+\end{itemize}
+
+We take ids. The ergonomic argument for markers is real but rests on an unenforced behaviour; the id
+argument rests only on the model being able to read a list.
+
+\subsection{Validity rules}
+
+Three rules keep the projection provider-valid. They are the part of the design that cost the most
+effort, and none of them is visible from the primitive list.
+
+\begin{enumerate}
+  \item \textbf{Attempt groups.} Removing a tool result also removes the assistant message that issued
+        it, and vice versa. A result without its call is a malformed request; a call without its result
+        is the same defect in the other direction. Restoring expands the same way, so bringing a result
+        back brings its attempt.
+  \item \textbf{No orphaned calls.} Replacing an assistant message whose tool calls still have results
+        is refused, with the message ``omit that attempt instead''.
+  \item \textbf{The running request is frozen.} The request currently being built cannot be edited, so
+        cleanup is never total: every prune call re-adds itself. The model states this rather than
+        pretending the context is empty.
+\end{enumerate}
+
+Caps bound one call so it cannot rewrite the whole context: at most 128 omit targets, 32 restore targets
+(restore puts tokens back, so it sits far below omit), one target per replace, 32 listed items per call,
+and 10{,}000 characters of replacement text.
+
+\subsection{When to evict}
+
+Eviction is not a cleanup step at the end. A long session accumulates material that stops being relevant
+long before it becomes errors --- explorations across many cases, dead ends, information already
+absorbed. Removing it progressively keeps the context small continuously, so compaction never fires.
+
+A model does not notice growth on its own. In the harness studied here the system prompt mentions no
+token counts, no window size, and no compaction; the usage figure is rendered to the \emph{user} in the
+terminal footer, and the listing tool printed a token count per item with no total. The model's only
+route to its own size was summing per-item numbers out of a list it had to pay for.
+
+Two additions close that gap, and neither is a new primitive:
+
+\begin{itemize}
+  \item a total line on the listing output --- \texttt{Context: 18,057 of 120,064 tokens (15\%)};
+  \item a nudge that fires at a fraction of the compaction threshold rather than a fixed percentage of
+        the window. A fixed percentage is the wrong shape for a small-window model: 45\% of a 200k window
+        is comfortable, 45\% of an 8k window is already tight. Keyed to the threshold the harness already
+        computes, the rule adapts to the window for free. The shipped default is 0.75.
+\end{itemize}
+
+The nudge is the trigger; the number is the payload. A number the model \emph{can} ask for does not make
+it ask --- in the traces below the model never asked before the nudge fired.

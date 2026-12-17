@@ -1,0 +1,143 @@
+% 06-evaluation.tex — what was measured, on what hardware, and what it does not show.
+
+\section{Measurements}\label{sec:evaluation}
+
+\subsection{Environment and protocol}
+
+Every number below comes from one machine and one configuration. Nothing here is a task-quality result.
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{Host}}\\
+Operating system & macOS 27.2.1 (build 26B131), arm64\\
+Machine & Apple M4 (Mac16,12), Metal 4\\
+CPU & 10 cores: 4 performance, 6 efficiency\\
+Memory & 24 GiB unified\\
+\\
+\multicolumn{2}{@{}l}{\textbf{Runtime}}\\
+Harness & pi 1.10.0, Node.js v26.15.0\\
+Branch & \texttt{me/context-call-return-tool} at \texttt{aaffad6fe} (2026-12-16)\\
+\\
+\multicolumn{2}{@{}l}{\textbf{Inference}}\\
+Engine & llama.cpp 1.1.1-dev, build 12992, commit \texttt{a274a3948}\\
+Compiler & AppleClang 21.0.0.21000101, Darwin arm64\\
+Model & Qwen4-35B-A3B-GSQ-RCO-IQ3\_XXS (ISTA-DASLab), 2 shards\\
+Draft & ngram prompt lookup, Q8\_0 (speculative decoding)\\
+Window & \texttt{--ctx-size 120000}\\
+Layers & \texttt{--n-gpu-layers all}; embedding on CPU\\
+KV cache & \texttt{--cache-type-k q4\_0 --cache-type-v q4\_0}\\
+Attention & flash attention on\\
+Slots & \texttt{--parallel 1}, single slot\\
+Sampling & temp 1.0, top-$k$ 20, top-$p$ 0.95, min-$p$ 0\\
+Loading & \texttt{--load-mode mmap --lazy-mode on}\\
+\\
+\multicolumn{2}{@{}l}{\textbf{Measured throughput}}\\
+Prefill & $\approx$230 tokens/s (4.47 ms per token)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Three details of this configuration bear on the measurements.
+
+\textbf{The KV cache is quantized.} With \texttt{q4\_0} K and V caches, a slot holds far more cached
+prefix than at f16, so the cache survives longer between requests --- but the re-prefill that an eviction
+forces is unchanged in size, because the tokens still have to be recomputed. The measured cost is a cost
+of recomputation, not of cache capacity.
+
+\textbf{One slot, one request.} \texttt{--parallel 1} is why delegation is blocking in the harness: a
+second concurrent request would queue behind the first, so the parent and a child cannot be served at
+once. The single-slot constraint is a hardware fact here, stated in the design as a rule.
+
+\textbf{Speculative decoding is active.} The ngram draft changes decode throughput but not the prefill
+path, so the figures quoted below are prefill figures.
+
+Token counts are reported as the provider returns them. Where the tool's own estimator disagrees --- the
+\texttt{freed} figures in \S\ref{sec:evaluation} come from the projection's token estimator, which drifts
+from provider counts --- both numbers are given and the discrepancy is stated rather than reconciled.
+
+\subsection{A session longer than its window}
+
+One development session fed \textbf{533k input tokens} through a \textbf{120k window} --- over four times
+the window --- while the live context sat at \textbf{24.9\%}, with a 99.9\% cache-read rate: the repeated
+prefix is reused instead of re-paid. The session was not pruned to achieve this; it grew organically
+while the projection omitted the dead middle. The window bounded one request, not the session.
+
+\subsection{Forced pruning}
+
+Two runs pruned a live session with the tool itself, the model driving the calls.
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & \textbf{Before} & \textbf{After}\\
+\midrule
+Run 1 (71\% of window) & 85{,}037 & 18{,}057 (15\%)\\
+Run 2 (63\% of window) & 75{,}917 & 12{,}180 (10\%)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Run 1 began already at roughly 82\% of the compaction threshold, so the nudge fired from the start. What
+remained visible afterwards was user messages and prose conclusions; all tool traffic was omitted but
+restorable by id, and the text was still findable through \texttt{search}. One omitted pull-request diff
+alone accounted for 12{,}835 tokens.
+
+Run 2 is the cleaner comparison. The session was a working session --- reading a handoff, running checks,
+committing --- so growth was organic even though the pruning was not. A single \texttt{omit} naming the
+earlier turns' tool-result ids dropped 94 items at once (75{,}917 $\rightarrow$ 18{,}085, reported
+\texttt{freed 57,832}); under the older 20-target cap the same job took several split calls. Work
+resumed, the context grew back to 26{,}381, and a second \texttt{omit} naming five ids took it to
+12{,}180.
+
+Three observations from these runs generalise:
+
+\begin{itemize}
+  \item \textbf{Cleanup is never total.} The running request cannot be edited, so every prune call
+        re-adds itself. The floor is structural, not a tuning problem.
+  \item \textbf{Read-only kinds are a fixed cost.} The system entry (6,384 tokens in run 1) is not an
+        edit target and survives every prune.
+  \item \textbf{The reported figures are the estimator's own.} The \texttt{freed} numbers come from the
+        projection's token estimator, which drifts from provider counts. They are indicative, not
+        authoritative; the provider-corrected figures are the ones in the footer.
+\end{itemize}
+
+\subsection{The cost of an eviction}
+
+A \texttt{llama.cpp} server log makes the price of a mid-context edit concrete. The server keeps a
+per-slot prompt cache and selects a slot by longest-common-prefix similarity. An \texttt{omit} or
+\texttt{replace} in the \emph{middle} of the history breaks the prefix at the edit point: everything
+before the edit is still reusable, everything after must be re-prefilled.
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Request} & \textbf{Tokens re-evaluated} & \textbf{Time}\\
+\midrule
+after the first mid-context edit & 18{,}562 & 83.0 s\\
+after the second & 12{,}112 & 63 s\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The compute graph is not the problem: \texttt{graphs reused} climbs while \texttt{graph reallocs} stays
+at zero. What was lost is the KV state. The economics are then simple --- one re-prefill paid once,
+against every later request sending fewer tokens --- and the break-even depends on how many requests
+follow the edit and how long the session runs. That is the model we state in \S\ref{sec:discussion} and
+do not yet test.
+
+\subsection{What is not measured}
+
+Stated plainly, because the gap is the reason this paper is a feasibility report:
+
+\begin{itemize}
+  \item \textbf{Organic pruning.} Both pruning runs were forced: an operator asked for the pruning. No
+        measurement exists of the model choosing what is dead, unasked.
+  \item \textbf{Task quality.} No comparison of dynamic control against compaction or handoff on a
+        benchmark or a task suite. Token counts do not show usefulness.
+  \item \textbf{Delegation.} The extension ships with an instrument and no numbers: no tokens-in /
+        answer-out ratio for a real delegation, no cache share for a child's prompt, no comparison of
+        parent window growth with and without delegating.
+  \item \textbf{Scale and replication.} One machine, one model, one quantization, one harness, one
+        session. No variance, no second platform.
+\end{itemize}

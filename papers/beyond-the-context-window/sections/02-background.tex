@@ -1,0 +1,54 @@
+% 02-background.tex — session, context, projection, the working-set framing.
+
+\section{Background}\label{sec:background}
+
+\subsection{Four terms}
+
+\begin{description}
+  \item[LLM] the model: reads the context, reasons, emits tool calls.
+  \item[Harness] the runtime: tools, session storage, the code that builds each request.
+  \item[Session] the accumulated history of the work --- instructions, tool calls and results,
+        findings, decisions, revisions. Append-only in the systems we consider.
+  \item[Context] the information one request sees. Bounded by the window.
+\end{description}
+
+The distinction between session and context is the whole subject of this paper. In most harnesses the
+two coincide by accident: the request is built by replaying the session, so the context grows with the
+session until something forces it back down.
+
+\subsection{Context is a working set}
+
+A working set holds what is needed \emph{now}; a database holds what might be needed later. The
+question this framing changes is not \emph{can this fit?} but \emph{does this need to be here?}
+Three consequences follow, and the implementation in \S\ref{sec:implementation} is an attempt to make
+them operational:
+
+\begin{itemize}
+  \item \textbf{Selection before growth.} Filtering, deduplication and removal of superseded material
+        stop growth before it happens, instead of paying for a summarization pass afterwards.
+  \item \textbf{Progressive disclosure.} Pointers and summaries in place of content; details fetched
+        when the agent reaches the point that needs them.
+  \item \textbf{Reversibility.} If removal is cheap and reversible, an agent can afford to be
+        aggressive early rather than conservative and late.
+\end{itemize}
+
+\subsection{Retention versus visibility}
+
+Compaction and handoff conflate two operations: making room and losing information. Separating them
+gives two independent quantities.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & \textbf{Retention} & \textbf{Visibility}\\
+\midrule
+What it is & what the session holds & what one request sees\\
+Changed by & appending & projecting\\
+Cost of change & storage & prompt-cache invalidation\\
+Reversible & by appending an edit & yes, by re-projecting\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Information can leave the context without leaving the session. Every mechanism in this paper is a
+mechanism for moving material across that line in one direction and back.

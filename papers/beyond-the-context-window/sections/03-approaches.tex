@@ -1,0 +1,45 @@
+% 03-approaches.tex — the three standard responses and what each assumes.
+
+\section{Three approaches to a full context}\label{sec:approaches}
+
+Three responses to a session outgrowing its window are in common use. They differ in what they do to
+the session, to the context, and to the knowledge.
+
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+ & \textbf{Compaction} & \textbf{Task handoff} & \textbf{Dynamic control}\\
+\midrule
+Session      & same                & new                 & same, retained\\
+Context      & summarized          & rebuilt             & projected\\
+Knowledge    & compressed          & transferred         & retained in session\\
+Retrieval    & summary             & ledger / reload     & search, restore\\
+Main operation & reduce history    & move work           & manage visibility\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Compaction.} When the context approaches a threshold, the harness summarizes the history and
+replaces it with the summary. Benefits: no external state, the model keeps a coherent narrative, and the
+mechanism is invisible to the user. Trade-offs: the summary is lossy and irreversible in the request, it
+costs a full generation, and it fires at the worst moment --- when the model is mid-task and the
+threshold has already been crossed. The information is compressed rather than kept, so anything the
+summary drops is gone from the request even though it is still in the session file.
+
+\paragraph{Task handoff.} The agent writes a checkpoint --- decisions, open questions, file paths --- and
+a fresh session starts from it. Benefits: a bounded context by construction, and a clean separation
+between the work done and the work ahead. Trade-offs: the transfer is lossy by the same argument as
+compaction, the reader of the checkpoint must be told what to read back, and the trail of \emph{how} the
+conclusions were reached is the part most often lost.
+
+\paragraph{Dynamic control.} Keep the session. Change what the model sees. The agent measures its own
+context, evicts material it judges dead without deleting it, retrieves from what it dropped, and undoes
+an eviction --- through tool calls over an immutable session log. The window bounds one request; it does
+not bound the session.
+
+\paragraph{What separates the third.} Not the primitives --- eviction, retrieval, and summarization all
+exist elsewhere. The difference is \emph{who decides} and \emph{what is reversible}. In compaction the
+harness decides at a threshold and the decision is destructive. In dynamic control the model decides at
+any point, and every decision is an append-only edit that can be undone. The cost of that choice is
+made explicit in \S\ref{sec:evaluation}: a mid-context edit breaks the prompt-cache prefix, and the
+re-prefill is paid once against tokens freed on every later request.

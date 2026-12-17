@@ -1,0 +1,57 @@
+% 08-discussion.tex — cost model, limitations, and the experiments that would settle it.
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{A cost model, stated as a framework}
+
+An eviction is not free and not free-of-cost either. Let an edit at position $p$ in a history of
+$N$ tokens break the cache prefix at $p$. The next request re-prefills $N - p$ tokens; every later
+request sends the projected size instead of the original. With prefill throughput $r$ tokens per second
+and $k$ requests following the edit, the trade is
+
+\[
+\underbrace{\frac{N-p}{r}}_{\text{paid once}}
+\quad\text{against}\quad
+\underbrace{k \cdot \frac{(N-p) - (N-p')}{r}}_{\text{saved per request}},
+\]
+
+where $p'$ is the new edit point after the eviction. The model is a framework for deciding when
+eviction pays, not a measured cost equation: $k$ is the unknown, and it depends on how much work follows
+the edit. On the measured hardware, one edit cost 83 seconds against a session that ran for hours --- so
+the answer there is obvious. On a hosted provider the same arithmetic involves cache-write pricing, and
+the sign of the trade can flip. That is the experiment worth running, and it is not this paper.
+
+\subsection{Limitations}
+
+\begin{itemize}
+  \item \textbf{Forced pruning.} Both pruning runs were operator-directed. The claim supported is that
+        the model \emph{can} manage its projection; that it \emph{will}, unasked, is untested.
+  \item \textbf{n = 1.} One machine, one model, one quantization, one harness, a handful of sessions. No
+        variance is reported because there is nothing to vary it over.
+  \item \textbf{Estimator drift.} The tool's \texttt{freed} figures come from its own token estimator.
+        Provider-corrected counts are the trustworthy ones; the two disagree.
+  \item \textbf{No task-quality evidence.} A smaller context is not automatically a better answer. The
+        central question --- does dynamic control beat compaction on real tasks --- is open.
+  \item \textbf{Search scope.} Read-only kinds are not searchable, and tool-call arguments are not
+        searched at all. Material outside the editable kinds is unreachable once omitted elsewhere.
+  \item \textbf{Uncapped returns.} A delegated answer re-enters the parent uncapped. The design's one
+        honest leak.
+  \item \textbf{Self-implementation.} The harness, the tool, and the measurements are the same
+        author's. The numbers are real; the interpretation is not independent.
+\end{itemize}
+
+\subsection{What would change the conclusion}
+
+Three experiments, in the order that buys the most:
+
+\begin{enumerate}
+  \item \textbf{Organic pruning.} Let a long session run with the nudge enabled and no operator
+        instruction. Does the model prune, when, and what does it keep? This tests the trigger design in
+        \S\ref{sec:design}, which is currently argued rather than observed.
+  \item \textbf{Eviction versus compaction on tasks.} A reproducible task suite, run three ways ---
+        compaction, handoff, dynamic control --- measuring task success and total tokens. This is the
+        comparison the paper currently lacks.
+  \item \textbf{Delegation cost.} Tokens in versus answer out per delegation, the share of a child's
+        prompt served from cache, and parent window growth with and without delegating. The instrument
+        already exists; only the runs are missing.
+\end{enumerate}

@@ -1,0 +1,64 @@
+% 05-implementation.tex — the shipped surface: context tool, search, delegate.
+
+\section{Implementation}\label{sec:implementation}
+
+\subsection{The \texttt{context} tool}
+
+Six actions, one flat schema, exposed to the model as ordinary tool calls:
+
+\begin{center}
+\begin{tabular}{@{}llp{0.55\textwidth}@{}}
+\toprule
+\textbf{Action} & \textbf{Reads} & \textbf{What it does}\\
+\midrule
+\texttt{size}    & context & tokens in the projection, against the window\\
+\texttt{list}    & context & entries with id, kind, edit state, tokens, preview; paged\\
+\texttt{omit}    & context & drop named ids from the projection\\
+\texttt{replace} & one item & substitute shorter text for one entry\\
+\texttt{restore} & context & undo an omission or a replacement\\
+\texttt{search}  & session & find text anywhere in the session, including omitted entries\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The first three actions shipped in 348 lines (\texttt{tool.ts} 199 + \texttt{items.ts} 149). The
+six-action surface, with paging and search, is 775 lines (\texttt{tool.ts} 469 + \texttt{items.ts} 252 +
+\texttt{search.ts} 54), with 1{,}233 lines of tests. A design document proposing the same primitives as
+a runtime layer ran to 1{,}090 lines; the gap is mostly restatement. The interesting claim is not
+``memory for agents'' but the smaller one: an \emph{addressable, edit-state-aware projection} is useful
+on its own, and it is small.
+
+Two scope facts matter for what the numbers in \S\ref{sec:evaluation} mean. Read-only kinds --- system
+entries, compaction summaries, bash executions, branch summaries --- are listed but are not edit
+targets, so they form a floor under the projection that no amount of pruning removes. And \texttt{search}
+covers editable kinds only: a compaction summary is listed but not searchable, and search matches an
+entry's own text, so a replaced item is found by its original content rather than by its replacement.
+
+\subsection{Delegation: result passing, not history passing}
+
+The other half isolates work instead of trimming it. The \texttt{delegate} extension runs a task in an
+in-process child session. The child receives only its instruction --- never the parent's accumulated
+transcript --- and returns only its final answer. The child's tool calls, its thinking, and its
+intermediate steps never re-enter the parent's context; the parent keeps the answer and loses the
+trajectory.
+
+Design points that the measurements depend on:
+
+\begin{itemize}
+  \item \textbf{Constructed context.} The child's context is system prompt plus pushed instruction. It
+        inherits no parent ids and no parent transcript, so the question of \emph{which} parent entries a
+        call may address never arises.
+  \item \textbf{Depth bound.} Nesting is capped at 3. The number never reaches the model: depth is
+        recorded per session manager before the child is created, so a child cannot misreport its level
+        and no tool parameter is spent on it.
+  \item \textbf{Cache locality.} The child runs its own requests and its own compaction. The parent's
+        prefix cache is untouched; the child pays its own prefills; the only write-back is the result
+        text.
+  \item \textbf{One child at a time.} Delegation is blocking, with no parallel mode. This is a hardware
+        constraint stated as a design rule: a single-slot inference server such as \texttt{llama.cpp}
+        must never see two requests at once.
+\end{itemize}
+
+The known leak is stated rather than fixed: \emph{the returned text is uncapped}. The expectation
+argument steers what comes back, not how much of it, so a child asked for two sentences can re-inflate
+the parent window the delegation was meant to avoid.

@@ -1,0 +1,74 @@
+% Beyond the Context Window — paper source.
+% Build: make (tectonic by default). arXiv accepts this single-file-plus-sections tree.
+% Packages used: geometry, amsmath, amssymb, booktabs, enumitem, microtype, hyperref.
+% All are in a standard TeX Live / MacTeX install and on arXiv, and tectonic bundles them.
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=1.15in}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue,
+  pdftitle={Beyond the Context Window: Decoupling Session Size from Context Size in LLM Agents},
+  pdfauthor={Julien BOUCARON}
+}
+
+\setlist{itemsep=2pt, topsep=4pt}
+\setlength{\parskip}{4pt}
+
+\title{\bfseries Beyond the Context Window\\[2pt]
+       \large Decoupling Session Size from Context Size in LLM Agents}
+
+\author{Julien BOUCARON\\[2pt]
+        \small \href{https://github.com/boucaron/llm-system-lab}{github.com/boucaron/llm-system-lab}}
+
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+An agent coding session accumulates more material than its context window can hold, and the usual
+answers --- compaction, task handoff, external notes --- treat the window as the limit of the session.
+This paper separates the two quantities: the \emph{session} is the append-only history of the work, the
+\emph{context} is the projection of that history that one request sees.
+
+Once the projection is explicit, the agent can manage its own working set --- measure it, evict
+judged-dead material without deleting it, retrieve from what it dropped, undo an eviction --- through
+ordinary tool calls over an immutable session log. We report a working implementation in the pi coding
+agent, and a measurement of what that change costs.
+
+What the measurements establish is architectural feasibility, not performance. No task-quality
+comparison against compaction or handoff exists yet, and the delegation half has an instrument but no
+numbers. We give the cost model that would settle the question, and the experiments that would run it.
+\end{abstract}
+
+\tableofcontents
+
+\input{sections/01-introduction}
+\input{sections/02-background}
+\input{sections/03-approaches}
+\input{sections/04-design}
+\input{sections/05-implementation}
+\input{sections/06-evaluation}
+\input{sections/07-related-work}
+\input{sections/08-discussion}
+\input{sections/09-conclusion}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

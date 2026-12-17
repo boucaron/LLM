@@ -1,0 +1,17 @@
+% 09-conclusion.tex
+
+\section{Conclusion}\label{sec:conclusion}
+
+The context window bounds a request. It does not have to bound a session. Once the context is an
+explicit projection over an append-only session, the agent can measure its own working set, evict what it
+judges dead without deleting it, retrieve from what it dropped, and undo an eviction --- through ordinary
+tool calls, in a few hundred lines, with the history untouched.
+
+On local hardware that claim is checkable: 533k input tokens through a 120k window at 24.9\% live
+context; two pruning runs from 71\% and 63\% of the window down to 15\% and 10\%; and an eviction whose
+price is a number read off a server log --- 18{,}562 tokens re-prefilled, about 83 seconds.
+
+What remains is the part that decides whether the design matters: does the model prune on its own, and
+does a managed projection beat compaction on the tasks people actually run? Until those are measured, the
+honest claim is the one made here --- the separation is real, the mechanism is small, and the cost of
+using it is observable.

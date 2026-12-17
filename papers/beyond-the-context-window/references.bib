@@ -1,0 +1,127 @@
+% References for "Beyond the Context Window".
+%
+% Verified 2026-12-17 against arXiv, ACL Anthology, Crossref, the NeurIPS proceedings
+% site, and the publishers' own pages. Every entry was checked for authors, title,
+% venue, volume, pages and identifier; nothing here is from memory.
+%
+% Style note: the build uses BibTeX `plain`, which renders author, title, booktitle /
+% journal, year, volume, pages, publisher, address, howpublished and note --- and
+% silently drops `doi`, `url`, `eprint` and `archivePrefix`. Identifiers therefore live
+% in `howpublished` or `note`, where they actually appear in the reference list.
+
+% --- Agent memory and operating-system framing -----------------------------------
+
+% arXiv:2310.08560, submitted 2023-10-12, revised 2024-02-12. Preprint only: no
+% conference or journal version was found, so it is cited as a preprint.
+@misc{packer2023memgpt,
+  author       = {Packer, Charles and Wooders, Sarah and Lin, Kevin and
+                  Fang, Vivian and Patil, Shishir G. and Stoica, Ion and
+                  Gonzalez, Joseph E.},
+  title        = {{MemGPT}: Towards {LLMs} as Operating Systems},
+  year         = {2023},
+  howpublished = {\url{https://arxiv.org/abs/2310.08560}},
+  note         = {arXiv preprint arXiv:2310.08560, revised 2024}
+}
+
+% Letta is the successor to MemGPT; cited as software documentation, not a paper.
+@misc{letta2026,
+  author       = {{Letta}},
+  title        = {Letta Documentation},
+  year         = {2026},
+  howpublished = {\url{https://docs.letta.com/}},
+  note         = {Accessed 2026-12-17}
+}
+
+% --- Prompt compression ----------------------------------------------------------
+
+% arXiv:2310.05736. Note: arXiv:2310.06839 is LongLLMLingua (ACL 2024), a different
+% paper with a different author list; the earlier entry cited the wrong identifier.
+@inproceedings{jiang2023llmlingua,
+  author    = {Jiang, Huiqiang and Wu, Qianhui and Lin, Chin-Yew and
+               Yang, Yuqing and Qiu, Lili},
+  title     = {{LLMLingua}: Compressing Prompts for Accelerated Inference of
+               Large Language Models},
+  booktitle = {Proceedings of the 2023 Conference on Empirical Methods in
+               Natural Language Processing},
+  publisher = {Association for Computational Linguistics},
+  year      = {2023},
+  pages     = {13358--13376},
+  note      = {doi 10.18653/v1/2023.emnlp-main.825}
+}
+
+% arXiv:2305.14788. The ICAE / AutoCompressor family; the paper's own title does not
+% name the method, so the method name goes in the note.
+@inproceedings{chevalier2023autocompressor,
+  author    = {Chevalier, Alexis and Wettig, Alexander and Ajith, Anirudh and
+               Chen, Danqi},
+  title     = {Adapting Language Models to Compress Contexts},
+  booktitle = {Proceedings of the 2023 Conference on Empirical Methods in
+               Natural Language Processing},
+  publisher = {Association for Computational Linguistics},
+  year      = {2023},
+  pages     = {3829--3846},
+  note      = {doi 10.18653/v1/2023.emnlp-main.232}
+}
+
+% --- Retrieval -------------------------------------------------------------------
+
+% NeurIPS 2020, volume 33, pages 9459--9474 (NeurIPS proceedings BibTeX).
+% arXiv:2005.11401.
+@inproceedings{lewis2020rag,
+  author    = {Lewis, Patrick and Perez, Ethan and Piktus, Aleksandra and
+               Petroni, Fabio and Karpukhin, Vladimir and Goyal, Naman and
+               K{\"u}ttler, Heinrich and Lewis, Mike and Yih, Wen-tau and
+               Rockt{\"a}schel, Tim and Riedel, Sebastian and Kiela, Douwe},
+  title     = {Retrieval-Augmented Generation for Knowledge-Intensive {NLP} Tasks},
+  booktitle = {Advances in Neural Information Processing Systems 33 (NeurIPS 2020)},
+  publisher = {Curran Associates, Inc.},
+  year      = {2020},
+  pages     = {9459--9474}
+}
+
+% --- Position and long-context effects -------------------------------------------
+
+% arXiv:2307.03172. The earlier entry cited arXiv:2307.11088, which is L-Eval, an
+% unrelated benchmark, and listed two authors who are not on this paper.
+@article{liu2023lost,
+  author  = {Liu, Nelson F. and Lin, Kevin and Hewitt, John and
+             Paranjape, Ashwin and Bevilacqua, Michele and Petroni, Fabio and
+             Liang, Percy},
+  title   = {Lost in the Middle: How Language Models Use Long Contexts},
+  journal = {Transactions of the Association for Computational Linguistics},
+  volume  = {12},
+  year    = {2024},
+  pages   = {157--173},
+  note    = {doi 10.1162/tacl\_a\_00638}
+}
+
+% --- Prompt caching --------------------------------------------------------------
+
+% The documentation URL redirects to platform.claude.com; the canonical URL is given.
+@misc{anthropic2024caching,
+  author       = {{Anthropic}},
+  title        = {Prompt caching},
+  year         = {2024},
+  howpublished = {\url{https://platform.claude.com/docs/en/build-with-claude/prompt-caching}},
+  note         = {Documentation. Accessed 2026-12-17}
+}
+
+% --- Inference engine ------------------------------------------------------------
+
+% No paper exists for llama.cpp; cited as software at the commit the measurements in
+% \S6.3 were taken on. The repository and that commit were both confirmed live.
+@misc{llamacpp2026,
+  author       = {{llama.cpp contributors}},
+  title        = {{llama.cpp}: {LLM} inference in {C/C++}},
+  year         = {2026},
+  howpublished = {\url{https://github.com/ggml-org/llama.cpp}},
+  note         = {Software, commit \texttt{a274a3948} (build 12992). Accessed 2026-12-17}
+}
+
+% --- Deliberately not cited ------------------------------------------------------
+
+% SWE-bench (Jimenez et al., arXiv:2310.06770) is verified but not cited: this version
+% makes no task-quality claim, so there is no benchmark to attribute. Add it with the
+% follow-up that runs the task suite.
+% Reflexion / Voyager / Generative Agents: not cited; the delegation framing in this
+% version is accounted for by the parent's own usage tally, not by prior work.
