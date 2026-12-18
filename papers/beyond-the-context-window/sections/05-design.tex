@@ -1,4 +1,4 @@
-% 04-design.tex — the projection model: immutable history, edits, validity rules, trigger.
+% 05-design.tex — the projection model: immutable history, edits, validity rules, trigger.
 
 \section{Design}\label{sec:design}
 
@@ -48,9 +48,7 @@ effort, and none of them is visible from the primitive list.
         pretending the context is empty.
 \end{enumerate}
 
-Caps bound one call so it cannot rewrite the whole context: at most 128 omit targets, 32 restore targets
-(restore puts tokens back, so it sits far below omit), one target per replace, 32 listed items per call,
-and 10{,}000 characters of replacement text.
+Caps bound every call, so that no single call can rewrite the whole context.
 
 \subsection{When to evict}
 

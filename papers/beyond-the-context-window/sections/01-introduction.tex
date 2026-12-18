@@ -10,13 +10,12 @@ history when the window fills. \emph{Task handoff} writes a checkpoint and start
 the window as the bound on the session: when the context is full, the session must shrink, move, or
 be rewritten.
 
-This paper takes the opposite view. The session and the context are two different quantities. The
+This paper takes the opposite view. The session and the context are distinct. The
 \textbf{session} is the append-only history of the work; the \textbf{context} is the projection of
-that history that a single request sees. Nothing in the design of an agent forces the two to be
-equal. If the projection is made explicit --- addressable entries, edits recorded as events, the
-history never rewritten --- then the agent can manage its own working set: measure it, evict material
-it judges dead, retrieve from material it dropped, and undo an eviction. This is
-\emph{model dynamic context control}.
+that history that a single request sees. Nothing in an agent's design forces the two to be equal.
+Make the projection explicit --- addressable entries, edits recorded as events, the history never
+rewritten --- and the agent can manage its own working set: measure it, evict what it judges dead,
+retrieve what it dropped, undo an eviction. This is \emph{model dynamic context control}.
 
 The contribution is not a new memory system. It is a small, mechanical change to what a harness sends
 to the model, plus measurements of what that change costs.
@@ -27,12 +26,12 @@ to the model, plus measurements of what that change costs.
         projection layer over an immutable session log (\S\ref{sec:design}). Eviction removes from the
         projection only; every edit is reversible and branch-relative.
   \item A model-facing tool surface --- \texttt{size}, \texttt{list}, \texttt{omit},
-        \texttt{replace}, \texttt{restore}, \texttt{search} --- shipped in the pi coding agent, and
-        small: 348 lines for the first three actions (\S\ref{sec:implementation}).
-  \item Measurements on local hardware (\S\ref{sec:evaluation}): a 533k-input-token session held to
-        24.9\% of a 120k window; two pruning runs (85{,}037 $\rightarrow$ 18{,}057 tokens;
-        75{,}917 $\rightarrow$ 12{,}180); and the prompt-cache cost of a mid-context eviction read
-        directly from a llama.cpp server log --- 18{,}562 tokens re-prefilled, about 83 seconds.
+        \texttt{replace}, \texttt{restore}, \texttt{search} --- shipped in the pi coding agent, a host
+        chosen because it already had the substrate: an append-only session log and a per-request
+        projection of it (\S\ref{sec:implementation}).
+  \item Measurements on local hardware (\S\ref{sec:evaluation}): a session fed input tokens far beyond
+        the window, held to a fraction of it; two forced pruning runs that cut the visible context well
+        below the window; and the cost of a mid-context eviction, read off a llama.cpp server log.
   \item An explicit statement of what the measurements do not establish, and the cost model and
         experiments that would (\S\ref{sec:discussion}).
 \end{enumerate}
@@ -47,3 +46,7 @@ and the window is measured in tens of thousands rather than millions. That chang
 \emph{how do I fit the history in?} to \emph{what is the smallest useful context for this
 computation?} The local setting also makes the cache cost observable: a llama.cpp server reports its
 own prefill timings, so the price of an eviction is a number, not an estimate.
+
+A larger window raises what every request pays, whether the work needs the material or not; eviction at
+the cache level buys room by losing material, with no way back. A projection answers the same pressure
+differently: the context stays small enough to afford, and what leaves it can be asked back.

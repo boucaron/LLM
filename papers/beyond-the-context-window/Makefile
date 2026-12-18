@@ -19,7 +19,7 @@ endif
 # Rebuild and report anything the engine complained about.
 check:
 	@tectonic $(PAPER).tex --keep-intermediates --keep-logs 2>&1 \
-	  | grep -iE 'error|undefined|multiply' || echo "clean build"
+	  | grep -iE 'error|undefined|multiply|overfull' || echo "clean build"
 
 view: $(PAPER).pdf
 	@command -v open >/dev/null && open $(PAPER).pdf || true

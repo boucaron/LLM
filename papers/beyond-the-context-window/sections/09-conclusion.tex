@@ -1,17 +1,34 @@
-% 09-conclusion.tex
+% 09-conclusion.tex — open topics: what an owned projection makes possible.
 
-\section{Conclusion}\label{sec:conclusion}
+\section{Outlook}\label{sec:outlook}
 
-The context window bounds a request. It does not have to bound a session. Once the context is an
-explicit projection over an append-only session, the agent can measure its own working set, evict what it
-judges dead without deleting it, retrieve from what it dropped, and undo an eviction --- through ordinary
-tool calls, in a few hundred lines, with the history untouched.
+The experiments \S\ref{sec:discussion} lists decide whether the design pays. The topics below ask a
+different question: what the mechanism makes possible that this paper does not attempt.
 
-On local hardware that claim is checkable: 533k input tokens through a 120k window at 24.9\% live
-context; two pruning runs from 71\% and 63\% of the window down to 15\% and 10\%; and an eviction whose
-price is a number read off a server log --- 18{,}562 tokens re-prefilled, about 83 seconds.
+\paragraph{The model manages its own context.} The six actions of \S\ref{sec:implementation} are addressed
+to the model, and the model can search the session it is part of. That is a control loop, not a cleanup
+step: measure, decide what the next computation needs, evict, and retrieve from what was dropped when
+the judgement was wrong. The forced runs in \S\ref{sec:evaluation} turn one handle of that loop --- omit,
+then find the dropped text again --- under an operator's instruction. Two preconditions are known and
+unmet: \texttt{search} covers editable kinds only, so the read-only floor is listed but not retrievable,
+and tool-call arguments are not searched at all. Retrieval here is also not retrieval over a corpus ---
+the material was already in the session, and the question is when the model needs it back.
 
-What remains is the part that decides whether the design matters: does the model prune on its own, and
-does a managed projection beat compaction on the tasks people actually run? Until those are measured, the
-honest claim is the one made here --- the separation is real, the mechanism is small, and the cost of
-using it is observable.
+\paragraph{Transform instead of remove.} \texttt{omit} drops entries; \texttt{replace} substitutes
+shorter text for one. The unsaid step is to substitute a \emph{transform} of an entry --- compressed,
+compacted, sliced to the part the work needs --- in place of dropping it. The cost shape is unchanged: the
+prefix still breaks at the edit point and the next request re-prefills from there. What differs is what
+follows, because a transform leaves a smaller entry behind and every later request sends less. It
+stays reversible, because the original is still in the log and \texttt{restore} returns it. This is
+progressive disclosure (\S\ref{sec:background}) made concrete: the entry's id is the pointer, and the
+content arrives as a transform when the work reaches the point that needs it.
+
+\paragraph{Training for it.} Each topic above asks for a behaviour no shipped model is tuned for. In the
+traces the model never asked for its own size before the nudge fired (\S\ref{sec:design}); the nudge is
+prompting, and prompting is what a model does when it has not been trained to do otherwise. The
+implication is additional training: a model that reads the totals line, answers the nudge with a list
+and an \texttt{omit} instead of prose, and reaches for \texttt{search} after an eviction it regrets. The
+session log already records every call and its arguments --- the trace such training would read.
+
+The session is append-only and costs storage; the window is what a request pays for. What a model does
+with a window it owns is the open part.

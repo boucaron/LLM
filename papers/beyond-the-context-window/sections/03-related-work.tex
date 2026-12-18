@@ -1,14 +1,27 @@
-% 07-related-work.tex — positioning against prior systems. Every entry verified 2026-12-17.
+% 03-related-work.tex — positioning against prior systems. Every entry verified 2026-12-17.
 
 \section{Related work}\label{sec:related}
 
-\paragraph{Agent memory and operating-system framing.} MemGPT~\cite{packer2023memgpt} and its
-successor Letta~\cite{letta2026} give an LLM a paged memory hierarchy: core memory blocks in context,
+\paragraph{Agent memory and operating-system framing.} MemGPT~\cite{packer2023memgpt} and successor
+Letta~\cite{letta2026} give an LLM a paged memory hierarchy: core memory blocks in context,
 external storage outside it, with the model moving material between the two. That is the closest
-precedent, and the difference here is deliberate: there are no memory blocks and no side storage --- the
-session file \emph{is} the memory --- eviction is reversible by construction rather than by copying
-material back out of a side tier, and the model edits its own projection of an immutable log instead of
-transcribing between tiers.
+precedent, and the difference here is deliberate. There are no memory blocks and no side storage: the
+session file \emph{is} the memory. Eviction is reversible by construction, because nothing is copied
+back out of a side tier. And the model edits its own projection of an immutable log instead of
+transcribing material between tiers.
+
+\paragraph{Inference-level context management.} Two lines of work manage context without asking the
+model. Extension raises the bound: YaRN stretches a base model's window past its trained
+length~\cite{peng2024yarn}, and Gemini 1.5 is built for million-token contexts and reports
+near-perfect retrieval at that scale~\cite{gemini2024}. Inference-side management bounds the cache
+instead: StreamingLLM keeps the KV of the initial ``attention sink'' tokens plus a sliding recent
+window, so a finite-window model streams through long inputs~\cite{xiao2024streamingllm}; H2O evicts
+the KV of tokens that are not heavy hitters by attention score~\cite{zhang2023h2o};
+Infini-attention folds older material into a fixed-size compressive
+memory~\cite{munkhdalai2024infini}. None of these three gives the model a handle: the choice is made
+by position or by attention score, not by the model's judgement of what the work needs; nothing is
+addressable by the model, and nothing dropped can be asked back. The delta is therefore not a smaller
+context but an addressable, reversible projection that the model drives (\S\ref{sec:design}).
 
 \paragraph{Prompt compression.} A line of work compresses the prompt itself --- summarization,
 extraction, soft-token compression~\cite{jiang2023llmlingua, chevalier2023autocompressor}. Those reduce

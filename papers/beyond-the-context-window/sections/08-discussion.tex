@@ -4,7 +4,7 @@
 
 \subsection{A cost model, stated as a framework}
 
-An eviction is not free and not free-of-cost either. Let an edit at position $p$ in a history of
+An eviction costs something now and saves something later. Let an edit at position $p$ in a history of
 $N$ tokens break the cache prefix at $p$. The next request re-prefills $N - p$ tokens; every later
 request sends the projected size instead of the original. With prefill throughput $r$ tokens per second
 and $k$ requests following the edit, the trade is

@@ -49,7 +49,7 @@ This paper separates the two quantities: the \emph{session} is the append-only h
 Once the projection is explicit, the agent can manage its own working set --- measure it, evict
 judged-dead material without deleting it, retrieve from what it dropped, undo an eviction --- through
 ordinary tool calls over an immutable session log. We report a working implementation in the pi coding
-agent, and a measurement of what that change costs.
+agent, and measurements of what that change costs.
 
 What the measurements establish is architectural feasibility, not performance. No task-quality
 comparison against compaction or handoff exists yet, and the delegation half has an instrument but no
@@ -60,11 +60,11 @@ numbers. We give the cost model that would settle the question, and the experime
 
 \input{sections/01-introduction}
 \input{sections/02-background}
-\input{sections/03-approaches}
-\input{sections/04-design}
-\input{sections/05-implementation}
-\input{sections/06-evaluation}
-\input{sections/07-related-work}
+\input{sections/03-related-work}
+\input{sections/04-approaches}
+\input{sections/05-design}
+\input{sections/06-implementation}
+\input{sections/07-evaluation}
 \input{sections/08-discussion}
 \input{sections/09-conclusion}
 

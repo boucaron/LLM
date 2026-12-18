@@ -109,7 +109,7 @@
 % --- Inference engine ------------------------------------------------------------
 
 % No paper exists for llama.cpp; cited as software at the commit the measurements in
-% \S6.3 were taken on. The repository and that commit were both confirmed live.
+% \S7.4 were taken on. The repository and that commit were both confirmed live.
 @misc{llamacpp2026,
   author       = {{llama.cpp contributors}},
   title        = {{llama.cpp}: {LLM} inference in {C/C++}},
@@ -117,6 +117,75 @@
   howpublished = {\url{https://github.com/ggml-org/llama.cpp}},
   note         = {Software, commit \texttt{a274a3948} (build 12992). Accessed 2026-12-17}
 }
+
+% --- Context extension and inference-level management ---------------------------
+
+% Verified 2026-12-17 against arXiv, OpenReview and the NeurIPS proceedings site.
+% ICLR 2024 poster (OpenReview NG7sS51zVF). Note the identifier: arXiv:2309.17474 is
+% NOT this paper; 2309.17453 resolves to the attention-sinks title.
+@inproceedings{xiao2024streamingllm,
+  author    = {Xiao, Guangxuan and Tian, Yuandong and Chen, Beidi and
+               Han, Song and Lewis, Mike},
+  title     = {Efficient Streaming Language Models with Attention Sinks},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2024},
+  note      = {Poster. arXiv preprint arXiv:2309.17453}
+}
+
+% NeurIPS 2023, volume 36, pages 34661--34710. The proceedings page renders the eleventh
+% author as Zhangyang "Atlas" Wang; the plain form is used here. Two authors share the
+% surname Chen (Tianlong and Beidi), so both given names are kept.
+@inproceedings{zhang2023h2o,
+  author    = {Zhang, Zhenyu and Sheng, Ying and Zhou, Tianyi and
+               Chen, Tianlong and Zheng, Lianmin and Cai, Ruisi and
+               Song, Zhao and Tian, Yuandong and R{\'e}, Christopher and
+               Barrett, Clark and Wang, Zhangyang and Chen, Beidi},
+  title     = {{H2O}: Heavy-Hitter Oracle for Efficient Generative Inference of
+               Large Language Models},
+  booktitle = {Advances in Neural Information Processing Systems 36 (NeurIPS 2023)},
+  publisher = {Curran Associates, Inc.},
+  year      = {2023},
+  pages     = {34661--34710},
+  note      = {doi 10.52202/075280-1506}
+}
+
+% arXiv:2404.07143. Preprint only: no conference or journal version was found on
+% OpenReview or Crossref, so it is cited as a preprint.
+@misc{munkhdalai2024infini,
+  author       = {Munkhdalai, Tsendsuren and Faruqui, Manaal and
+                  Gopal, Siddharth},
+  title        = {Leave No Context Behind: Efficient Infinite Context
+                  Transformers with {Infini-attention}},
+  year         = {2024},
+  howpublished = {\url{https://arxiv.org/abs/2404.07143}},
+  note         = {arXiv preprint arXiv:2404.07143}
+}
+
+% ICLR 2024 poster (OpenReview wHBfxhZu1u). arXiv:2309.00071; no pages or doi.
+@inproceedings{peng2024yarn,
+  author    = {Peng, Bowen and Quesnelle, Jeffrey and Fan, Honglu and
+               Shippole, Enrico},
+  title     = {{YaRN}: Efficient Context Window Extension of Large Language
+               Models},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2024},
+  note      = {Poster. arXiv preprint arXiv:2309.00071}
+}
+
+% arXiv:2403.05530. Google technical report; preprint only. The record carries a group
+% author plus 1,136 named contributors, so the group form is used.
+@misc{gemini2024,
+  author       = {{Gemini Team}},
+  title        = {Gemini 1.5: Unlocking multimodal understanding across
+                  millions of tokens of context},
+  year         = {2024},
+  howpublished = {\url{https://arxiv.org/abs/2403.05530}},
+  note         = {arXiv preprint arXiv:2403.05530. Google technical report}
+}
+
+% Llama 4's long-context figure is not cited: the only arXiv record found (the
+% "Llama 4 Herd") was removed by arXiv administrators for incorrect authorship, and the
+% 10M figure exists only in Meta's model card and blog. Gemini 1.5 carries the claim.
 
 % --- Deliberately not cited ------------------------------------------------------
 
