@@ -60,10 +60,10 @@ once. This setup runs with no concurrency and a single KV cache, so all of the e
 compute serve one context.
 
 \textbf{Speculative decoding is active.} The ngram draft changes decode throughput but not the prefill
-path, so the figures quoted below are prefill figures.
+path, so the prefill figures in Table~\ref{tab:environment} are unaffected by the draft.
 
 Token counts are reported as the provider returns them. Where the tool's own estimator disagrees --- the
-\texttt{freed} figures below come from the projection's estimator, which drifts from provider counts ---
+\texttt{freed} figures come from the projection's estimator, which drifts from provider counts ---
 both numbers are given, and the discrepancy is stated rather than reconciled.
 
 \subsection{A session longer than its window}
@@ -163,7 +163,7 @@ The limits sit next to the claims:
         locally, so this session supports no dollar statement; the economics stay analytic and are given
         as a framework in \S\ref{sec:discussion}.
   \item \textbf{One session, one task, one model.} What one session can and cannot show is listed under
-        ``What is not measured'' below.
+        ``What is not measured'' at the end of this section.
   \item \textbf{The omit records are pi's own.} They record that the projection of \S\ref{sec:design} was
         exercised 3{,}633 times, not an independent measurement of what exercising it was worth.
 \end{itemize}

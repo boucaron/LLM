@@ -2,7 +2,7 @@
 
 \section{Background}\label{sec:background}
 
-\subsection{Four terms}
+\subsection{Five terms}
 
 \begin{description}
   \item[LLM] the model: reads the context, reasons, emits tool calls.
@@ -10,6 +10,8 @@
   \item[Session] the accumulated history of the work --- instructions, tool calls and results,
         findings, decisions, revisions. Append-only in the systems we consider.
   \item[Context] the information one request sees. Bounded by the window.
+  \item[Projection] the per-request view over the session log: the harness recomputes it for each
+        request, so an edit changes what is seen without rewriting history.
 \end{description}
 
 The distinction between session and context is the whole subject of this paper. In most harnesses the

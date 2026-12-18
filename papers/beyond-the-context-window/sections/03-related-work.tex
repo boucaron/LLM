@@ -10,8 +10,7 @@ has no archival tier and no persistence across sessions --- dropped material com
 over the session log itself. They come closest, and the difference here is deliberate. There are no
 memory blocks and no side storage: the session file \emph{is} the memory. An eviction is undone by
 appending the opposite edit rather than by copying material back out of a tier, and the model edits its
-own projection --- the per-request view over an immutable log that \S\ref{sec:design} defines ---
-instead of transcribing material between tiers.
+own projection (\S\ref{sec:background}) instead of transcribing material between tiers.
 
 \paragraph{Inference-level context management.} Two lines of work manage context without asking the
 model. Extension raises the bound: YaRN stretches a base model's window past its trained
