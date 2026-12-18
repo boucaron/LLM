@@ -62,6 +62,94 @@ One development session fed \textbf{533k input tokens} through a \textbf{120k wi
 the window --- while the live context sat at \textbf{24.9\%}, with a 99.9\% cache-read rate: the repeated
 prefix is reused instead of re-paid. The session was not pruned to achieve this; it grew organically
 while the projection omitted the dead middle. The window bounded one request, not the session.
+The same separation over a much longer span --- 58.7 hours of work under one session id --- is reported in
+\S\ref{sec:longsession}.
+
+\subsection{One session under load}\label{sec:longsession}
+
+A single pi session ran \textbf{58.7 hours} --- 2026-12-13T10:09Z to 2026-12-15T20:52Z, three calendar
+days, one session id, never restarted --- and shipped its work, pushing \texttt{70b147f6d} on
+\texttt{me/context-call-return-tool} at 2026-12-15T20:34Z. Its final turn omitted the dead middle of
+the context and then reported the work complete; both figures for that turn are given, per the rule
+above: the tool's estimator reported the context dropping from 69{,}805 to 26{,}241 tokens
+($26{,}241 \div 120{,}000 = 22\%$ of the window), while the provider reported that turn's request at
+$16{,}315 + 14{,}032 = 30{,}347$ prompt tokens ($30{,}347 \div 120{,}000 = 25.3\%$ of the window), with
+its 219 completion tokens reported separately. Everything below is read from that session's log:
+7{,}531 JSONL entries, 9.5 MB,
+\textbf{1{,}881 assistant turns} and \textbf{275 user messages} as recorded in the log --- log entries,
+not verified human keystrokes.
+
+\textbf{The ceiling held while the work did not.} Cumulative uncached input tokens were
+\textbf{2{,}815{,}351}, output \textbf{906{,}484} (sum 3{,}721{,}835), and cache reads
+\textbf{103{,}858{,}158} --- about 37 times the uncached input ($103{,}858{,}158 \div 2{,}815{,}351 =
+36.9$), so the repeated prefix was reused rather than re-paid. The largest reported context size
+nevertheless stayed at \textbf{99{,}244} tokens, which is $99{,}244 \div 120{,}000 = 83\%$ of the
+configured window.
+Comparing the two is a derived ratio, not a measurement: $2{,}815{,}351 \div 99{,}244 = 28.4$, so about
+28 ceilings' worth of tokens passed through a projection that never held more than one ceiling at a time,
+and $1 - 1/28.4 = 0.96$, roughly 96\% of what passed through never stayed in it.
+
+The mechanism was the projection, not a bigger window: \textbf{3{,}633 omit operations} against
+\textbf{167 context tool calls} and only \textbf{4 restores}, with per-day omit counts of 1{,}044
+(Dec 13), 1{,}284 (Dec 14) and 1{,}305 (Dec 15), summing to 3{,}633.
+
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{Tool calls (1{,}734)}}\\
+bash & 1{,}110\\
+edit & 231\\
+read & 199\\
+context & 167\\
+write & 27\\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Context edits (3{,}637)}}\\
+\texttt{omit} & 3{,}633\\
+\texttt{restore} & 4\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The reported context size per turn stayed bounded throughout. The statistics cover 1{,}880 of the
+1{,}881 assistant turns: one turn --- 2026-12-13T17:22:27Z, stopReason \texttt{aborted}, empty content
+--- reported no context, with every usage field zero.
+
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{Reported context size (n = 1{,}880 turns)}}\\
+\midrule
+minimum & 6{,}446\\
+median & 57{,}745\\
+p90 (nearest rank) & 79{,}510\\
+maximum & 99{,}244\\
+turns above 60k & 841\\
+turns above 80k & 175\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+This session ran \texttt{Qwen4-35B-A3B-ISTA-IQ3\_XXS} --- a different quantization of the same base
+model, served locally through \texttt{llama.cpp} --- so the environment table's model and branch rows do
+not apply to it.
+
+The limits sit next to the claims:
+
+\begin{itemize}
+  \item \textbf{Omission volume is not measured.} The log records no size per omitted entry, so this
+        session yields a count of omissions, not a token volume dropped: no figure for bytes or tokens
+        freed can be derived from it.
+  \item \textbf{Restores are rare, and the count is an observation only.} Four restores against 3{,}633
+        omissions says what left the projection was rarely asked back --- consistent with the omitted
+        material being mostly expendable, not proof that it was.
+  \item \textbf{No cost claim.} Every cost field in every usage record is 0 because the model runs
+        locally, so this session supports no dollar statement; the economics stay analytic and are given
+        as a framework in \S\ref{sec:discussion}.
+  \item \textbf{One session, one task, one model.} This measures context handling under load across a long
+        session, not answer quality; the paper's task-quality disclaimer applies unchanged.
+  \item \textbf{The omit records are pi's own.} They record that the projection of \S\ref{sec:design} was
+        exercised 3{,}633 times, not an independent measurement of what exercising it was worth.
+\end{itemize}
 
 \subsection{Forced pruning}
 
