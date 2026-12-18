@@ -56,7 +56,8 @@ of recomputation, not of cache capacity.
 
 \textbf{One slot, one request.} \texttt{--parallel 1} is why delegation is blocking in the harness: a
 second concurrent request would queue behind the first, so the parent and a child cannot be served at
-once. The single-slot constraint is a hardware fact here, stated in the design as a rule.
+once. This setup runs with no concurrency and a single KV cache, so all of the engine's memory and
+compute serve one context.
 
 \textbf{Speculative decoding is active.} The ngram draft changes decode throughput but not the prefill
 path, so the figures quoted below are prefill figures.

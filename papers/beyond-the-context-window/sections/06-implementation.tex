@@ -56,12 +56,10 @@ Design points that the measurements depend on:
         call may address never arises.
   \item \textbf{Depth bound.} Nesting is capped at 3, and the runtime enforces the cap: depth is
         recorded before the child is created, so a child cannot misreport its level.
-  \item \textbf{Cache locality.} The child runs its own requests and its own compaction. The parent's
-        prompt cache is untouched; the child pays its own prefills; the only write-back is the result
-        text.
-  \item \textbf{One child at a time.} Delegation is blocking, with no parallel mode. This is a hardware
-        constraint stated as a design rule: a single-slot inference server such as \texttt{llama.cpp}
-        must never see two requests at once.
+  \item \textbf{One child at a time.} Delegation is blocking, with no parallel mode. This setup runs
+        under tight hardware limits: no concurrency, a single KV cache, all of its memory and all of
+        its compute committed to the call in flight. When the child finishes, the caller must pay its
+        prefill again.
 \end{itemize}
 
 The known leak is stated rather than fixed: \emph{the returned text is uncapped}. The expectation
