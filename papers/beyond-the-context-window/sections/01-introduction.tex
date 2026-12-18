@@ -6,7 +6,7 @@ A coding agent working on a non-trivial task accumulates more material than its 
 hold: instructions, files read, commands run, tests failed, hypotheses formed and abandoned,
 decisions taken and later revised. Three responses are common. \emph{Compaction} summarizes the
 history when the window fills. \emph{Task handoff} writes a checkpoint and starts a new session.
-\emph{External notes} move selected knowledge into files the agent reads back later. All three treat
+\emph{External notes} move selected knowledge into files the model reads back later. All three treat
 the window as the bound on the session: when the context is full, the session must shrink, move, or
 be rewritten.
 
@@ -14,7 +14,7 @@ This paper takes the opposite view. The session and the context are distinct. Th
 \textbf{session} is the append-only history of the work; the \textbf{context} is the projection of
 that history that a single request sees. Nothing in an agent's design forces the two to be equal.
 Make the projection explicit --- addressable entries, edits recorded as events, the history never
-rewritten --- and the agent can manage its own working set: measure it, evict what it judges dead,
+rewritten --- and the model can manage its own working set: measure it, evict what it judges dead,
 retrieve what it dropped, undo an eviction. This is \emph{model dynamic context control}.
 
 The contribution is not a new memory system. It is a small, mechanical change to what a harness sends
@@ -30,14 +30,14 @@ to the model, plus measurements of what that change costs.
         chosen because it already had the substrate: an append-only session log and a per-request
         projection of it (\S\ref{sec:implementation}).
   \item Measurements on local hardware (\S\ref{sec:evaluation}): a session fed input tokens far beyond
-        the window, held to a fraction of it; two forced pruning runs that cut the visible context well
+        the window, held to a fraction of it; two forced eviction runs that cut the visible context well
         below the window; and the cost of a mid-context eviction, read off a llama.cpp server log.
   \item An explicit statement of what the measurements do not establish, and the cost model and
         experiments that would (\S\ref{sec:discussion}).
 \end{enumerate}
 
 \paragraph{Scope.} We claim architectural feasibility: a session can grow far beyond the window while
-the visible context stays bounded, and the agent can recover what it dropped. We do not claim that
+the visible context stays bounded, and the model can recover what it dropped. We do not claim that
 this is faster, cheaper, or better than compaction at a given task. No task-quality comparison exists
 in this work; \S\ref{sec:evaluation} states the protocol that would produce one.
 

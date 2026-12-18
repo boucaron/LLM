@@ -5,7 +5,7 @@
 \subsection{A cost model, stated as a framework}
 
 An eviction costs something now and saves something later. Let an edit at position $p$ in a history of
-$N$ tokens break the cache prefix at $p$. The next request re-prefills $N - p$ tokens; every later
+$N$ tokens break the prompt cache at $p$. The next request re-prefills $N - p$ tokens; every later
 request sends the projected size instead of the original. With prefill throughput $r$ tokens per second
 and $k$ requests following the edit, the trade is
 
@@ -23,17 +23,14 @@ the sign of the trade can flip. That is the experiment worth running, and it is 
 
 \subsection{Limitations}
 
+The measurement gaps are listed in \S\ref{sec:evaluation}; what follows is about the design and what its
+numbers mean.
+
 \begin{itemize}
-  \item \textbf{Forced pruning.} Both pruning runs were operator-directed. The claim supported is that
-        the model \emph{can} manage its projection; that it \emph{will}, unasked, is untested.
-  \item \textbf{n = 1.} One machine, one model, one quantization, one harness, a handful of sessions. No
-        variance is reported because there is nothing to vary it over.
   \item \textbf{Estimator drift.} The tool's \texttt{freed} figures come from its own token estimator.
         Provider-corrected counts are the trustworthy ones; the two disagree.
-  \item \textbf{No task-quality evidence.} A smaller context is not automatically a better answer. The
-        central question --- does dynamic control beat compaction on real tasks --- is open.
-  \item \textbf{Search scope.} Read-only kinds are not searchable, and tool-call arguments are not
-        searched at all. Material outside the editable kinds is unreachable once omitted elsewhere.
+  \item \textbf{Search scope.} Material outside the editable kinds is unreachable once omitted elsewhere;
+        what \texttt{search} covers is stated in \S\ref{sec:implementation}.
   \item \textbf{Uncapped returns.} A delegated answer re-enters the parent uncapped. The design's one
         honest leak.
   \item \textbf{Self-implementation.} The harness, the tool, and the measurements are the same
@@ -46,7 +43,7 @@ Three experiments, in the order that buys the most:
 
 \begin{enumerate}
   \item \textbf{Organic pruning.} Let a long session run with the nudge enabled and no operator
-        instruction. Does the model prune, when, and what does it keep? This tests the trigger design in
+        instruction. Does the model evict, when, and what does it keep? This tests the trigger design in
         \S\ref{sec:design}, which is currently argued rather than observed.
   \item \textbf{Eviction versus compaction on tasks.} A reproducible task suite, run three ways ---
         compaction, handoff, dynamic control --- measuring task success and total tokens. This is the

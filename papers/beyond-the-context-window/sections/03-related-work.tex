@@ -43,7 +43,7 @@ in coding harnesses. What this work adds is not the pattern but the accounting: 
 never enters the parent's context, the parent keeps only the answer, and the cost of the delegation is
 measurable through the parent's own usage tally.
 
-\paragraph{Prompt caching.} Provider-side prefix caching~\cite{anthropic2024caching} and the per-slot
+\paragraph{Prompt caching.} Provider-side prompt caching~\cite{anthropic2024caching} and the per-slot
 prompt cache of a local \texttt{llama.cpp} server~\cite{llamacpp2026} make context edits expensive rather
 than free. This is the constraint the design is honest about: the benefit of eviction is paid for by a
 re-prefill at the edit point, and \S\ref{sec:evaluation} measures that price on local hardware.

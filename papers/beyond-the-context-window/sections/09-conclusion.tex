@@ -10,14 +10,13 @@ to the model, and the model can search the session it is part of. That is a cont
 step: measure, decide what the next computation needs, evict, and retrieve from what was dropped when
 the judgement was wrong. The forced runs in \S\ref{sec:evaluation} turn one handle of that loop --- omit,
 then find the dropped text again --- under an operator's instruction. Two preconditions are known and
-unmet: \texttt{search} covers editable kinds only, so the read-only floor is listed but not retrievable,
-and tool-call arguments are not searched at all. Retrieval here is also not retrieval over a corpus ---
-the material was already in the session, and the question is when the model needs it back.
+unmet, both in what \texttt{search} covers (\S\ref{sec:implementation}). Retrieval here is also not retrieval
+over a corpus --- the material was already in the session, and the question is when the model needs it back.
 
 \paragraph{Transform instead of remove.} \texttt{omit} drops entries; \texttt{replace} substitutes
 shorter text for one. The unsaid step is to substitute a \emph{transform} of an entry --- compressed,
-compacted, sliced to the part the work needs --- in place of dropping it. The cost shape is unchanged: the
-prefix still breaks at the edit point and the next request re-prefills from there. What differs is what
+compacted, sliced to the part the work needs --- in place of dropping it. The cost shape is unchanged:
+the prompt cache still breaks at the edit point and the next request re-prefills from there. What differs is what
 follows, because a transform leaves a smaller entry behind and every later request sends less. It
 stays reversible, because the original is still in the log and \texttt{restore} returns it. This is
 progressive disclosure (\S\ref{sec:background}) made concrete: the entry's id is the pointer, and the

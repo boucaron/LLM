@@ -6,6 +6,8 @@
 
 Every number below comes from one machine and one configuration. Nothing here is a task-quality result.
 
+\tabcap{tab:environment}{Host, runtime and inference configuration for every measurement in this section.}
+
 \begin{center}
 \begin{tabular}{@{}ll@{}}
 \toprule
@@ -33,12 +35,19 @@ Sampling & temp 1.0, top-$k$ 20, top-$p$ 0.95, min-$p$ 0\\
 Loading & \texttt{--load-mode mmap --lazy-mode on}\\
 \\
 \multicolumn{2}{@{}l}{\textbf{Measured throughput}}\\
-Prefill & $\approx$230 tokens/s (4.47 ms per token)\\
+Prefill & 190--237 tokens/s (4.2--5.2 ms per token)\\
 \bottomrule
 \end{tabular}
 \end{center}
 
-Three details of this configuration bear on the measurements.
+Four details of this configuration bear on the measurements.
+
+\textbf{The prefill rate is not a constant.} The three logged prefills ran at 236.95, 223.54 and
+190.75 tokens per second (on 4{,}501, 18{,}562 and 12{,}112 prompt tokens), so Table~\ref{tab:environment}
+gives a range rather than one number. On a hot machine the same configuration runs nearer 185 tokens per second;
+that figure comes from practice on this machine, not from these logs, and no logged run reached it.
+The eviction costs reported later in this section are wall-clock measurements, so they already carry
+whatever rate the machine was at when they were taken.
 
 \textbf{The KV cache is quantized.} With \texttt{q4\_0} K and V caches, a slot holds far more cached
 prefix than at f16, so the cache survives longer between requests --- but the re-prefill that an eviction
@@ -60,7 +69,7 @@ both numbers are given, and the discrepancy is stated rather than reconciled.
 
 One development session fed \textbf{533k input tokens} through a \textbf{120k window} --- over four times
 the window --- while the live context sat at \textbf{24.9\%}, with a 99.9\% cache-read rate: the repeated
-prefix is reused instead of re-paid. The session was not pruned to achieve this; it grew organically
+prefix is reused instead of re-paid. No eviction produced this; it grew organically
 while the projection omitted the dead middle. The window bounded one request, not the session.
 The same separation over a much longer span --- 58.7 hours of work under one session id --- is reported in
 \S\ref{sec:longsession}.
@@ -74,10 +83,12 @@ the context and then reported the work complete; both figures for that turn are 
 above: the tool's estimator reported the context dropping from 69{,}805 to 26{,}241 tokens
 ($26{,}241 \div 120{,}000 = 22\%$ of the window), while the provider reported that turn's request at
 $16{,}315 + 14{,}032 = 30{,}347$ prompt tokens ($30{,}347 \div 120{,}000 = 25.3\%$ of the window), with
-its 219 completion tokens reported separately. Everything below is read from that session's log:
+its 219 completion tokens reported separately. These figures are read from that session's log:
 7{,}531 JSONL entries, 9.5 MB,
 \textbf{1{,}881 assistant turns} and \textbf{275 user messages} as recorded in the log --- log entries,
-not verified human keystrokes.
+not verified human keystrokes. The window denominator, \textbf{120{,}000}, is the server's
+\texttt{--ctx-size}, recorded in a later log; that session's harness reports contextWindow 120{,}064,
+and the 64-token difference leaves the rounded percentages unchanged.
 
 \textbf{The ceiling held while the work did not.} Cumulative uncached input tokens were
 \textbf{2{,}815{,}351}, output \textbf{906{,}484} (sum 3{,}721{,}835), and cache reads
@@ -92,6 +103,8 @@ and $1 - 1/28.4 = 0.96$, roughly 96\% of what passed through never stayed in it.
 The mechanism was the projection, not a bigger window: \textbf{3{,}633 omit operations} against
 \textbf{167 context tool calls} and only \textbf{4 restores}, with per-day omit counts of 1{,}044
 (Dec 13), 1{,}284 (Dec 14) and 1{,}305 (Dec 15), summing to 3{,}633.
+
+\tabcap{tab:tool-calls}{Tool-call and context-edit counts in the long session.}
 
 \begin{center}
 \begin{tabular}{@{}lr@{}}
@@ -114,6 +127,8 @@ The reported context size per turn stayed bounded throughout. The statistics cov
 1{,}881 assistant turns: one turn --- 2026-12-13T17:22:27Z, stopReason \texttt{aborted}, empty content
 --- reported no context, with every usage field zero.
 
+\tabcap{tab:context-size}{Distribution of reported context size per turn.}
+
 \begin{center}
 \begin{tabular}{@{}lr@{}}
 \toprule
@@ -129,9 +144,10 @@ turns above 80k & 175\\
 \end{tabular}
 \end{center}
 
-This session ran \texttt{Qwen4-35B-A3B-ISTA-IQ3\_XXS} --- a different quantization of the same base
-model, served locally through \texttt{llama.cpp} --- so the environment table's model and branch rows do
-not apply to it.
+This session ran under an earlier harness build, so the branch row of Table~\ref{tab:environment} does
+not apply to it. The served model was Qwen4-35B-A3B-GSQ-RCO-IQ3\_XXS, inferred from process identity rather than
+recorded: the session log names only the alias Qwen4-35B-A3B-ISTA-IQ3\_XXS, tied to these weights by a
+later ps on server PIDs spanning the measured window.
 
 The limits sit next to the claims:
 
@@ -145,15 +161,17 @@ The limits sit next to the claims:
   \item \textbf{No cost claim.} Every cost field in every usage record is 0 because the model runs
         locally, so this session supports no dollar statement; the economics stay analytic and are given
         as a framework in \S\ref{sec:discussion}.
-  \item \textbf{One session, one task, one model.} This measures context handling under load across a long
-        session, not answer quality; the paper's task-quality disclaimer applies unchanged.
+  \item \textbf{One session, one task, one model.} What one session can and cannot show is listed under
+        ``What is not measured'' below.
   \item \textbf{The omit records are pi's own.} They record that the projection of \S\ref{sec:design} was
         exercised 3{,}633 times, not an independent measurement of what exercising it was worth.
 \end{itemize}
 
-\subsection{Forced pruning}
+\subsection{Forced eviction}
 
-Two runs pruned a live session with the tool itself, the model driving the calls.
+Two runs evicted material from a live session with the tool itself, the model driving the calls.
+
+\tabcap{tab:forced-eviction}{Visible context before and after each forced eviction run.}
 
 \begin{center}
 \begin{tabular}{@{}lrr@{}}
@@ -172,30 +190,29 @@ restorable by id, and the text was still findable through \texttt{search}. One o
 alone accounted for 12{,}835 tokens.
 
 Run 2 is the cleaner comparison. The session was a working session --- reading a handoff, running checks,
-committing --- so growth was organic even though the pruning was not. A single \texttt{omit} naming the
+committing --- so growth was organic even though the eviction was not. A single \texttt{omit} naming the
 earlier turns' tool-result ids dropped 94 items at once (75{,}917 $\rightarrow$ 18{,}085, reported
 \texttt{freed 57,832}); under the older 20-target cap the same job took several split calls. Work
 resumed, the context grew back to 26{,}381, and a second \texttt{omit} naming five ids took it to
 12{,}180.
 
-Three observations from these runs generalise:
+Two observations from these two runs, on one harness and one model:
 
 \begin{itemize}
-  \item \textbf{Cleanup is never total.} The running request cannot be edited, so every prune call
-        re-adds itself. The floor is structural, not a tuning problem.
-  \item \textbf{Read-only kinds are a fixed cost.} The system entry (6,384 tokens in run 1) is not an
-        edit target and survives every prune.
-  \item \textbf{The reported figures are the estimator's own.} The \texttt{freed} numbers come from the
-        projection's token estimator, which drifts from provider counts. They are indicative, not
-        authoritative; the provider-corrected figures are the ones in the footer.
+  \item \textbf{Cleanup is never total.} The running request cannot be edited, so every \texttt{omit}
+        call re-adds itself. The floor is structural, not a tuning problem.
+  \item \textbf{Read-only kinds are a fixed cost.} The system entry (6,384 tokens in run 2) is not an
+        edit target and survives every eviction.
 \end{itemize}
 
 \subsection{The cost of an eviction}
 
 A \texttt{llama.cpp} server log makes the price of a mid-context edit concrete. The server keeps a
 per-slot prompt cache and selects a slot by longest-common-prefix similarity. An \texttt{omit} or
-\texttt{replace} in the \emph{middle} of the history breaks the prefix at the edit point: everything
-before the edit is still reusable, everything after must be re-prefilled.
+\texttt{replace} in the \emph{middle} of the history breaks the prompt cache at the edit point:
+everything before the edit is still reusable, everything after must be re-prefilled.
+
+\tabcap{tab:eviction-cost}{Re-prefill cost of two mid-context edits.}
 
 \begin{center}
 \begin{tabular}{@{}lrr@{}}
@@ -219,13 +236,15 @@ do not yet test.
 Stated plainly, because the gap is the reason this paper is a feasibility report:
 
 \begin{itemize}
-  \item \textbf{Organic pruning.} Both pruning runs were forced: an operator asked for the pruning. No
-        measurement exists of the model choosing what is dead, unasked.
+  \item \textbf{Organic pruning.} Both eviction runs were forced: an operator asked for them. No
+        measurement exists of the model choosing what is dead on its own. The claim supported is that the
+        model \emph{can} manage its projection; that it \emph{will}, unasked, is untested.
   \item \textbf{Task quality.} No comparison of dynamic control against compaction or handoff on a
         benchmark or a task suite. Token counts do not show usefulness.
   \item \textbf{Delegation.} The extension ships with an instrument and no numbers: no tokens-in /
         answer-out ratio for a real delegation, no cache share for a child's prompt, no comparison of
         parent window growth with and without delegating.
   \item \textbf{Scale and replication.} One machine, one model, one quantization, one harness, one
-        session. No variance, no second platform.
+        session. No variance is reported because there is nothing to vary it over, and there is no second
+        platform.
 \end{itemize}

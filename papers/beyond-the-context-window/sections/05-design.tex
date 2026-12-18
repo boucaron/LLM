@@ -44,7 +44,7 @@ effort, and none of them is visible from the primitive list.
   \item \textbf{No orphaned calls.} Replacing an assistant message whose tool calls still have results
         is refused, with the message ``omit that attempt instead''.
   \item \textbf{The running request is frozen.} The request currently being built cannot be edited, so
-        cleanup is never total: every prune call re-adds itself. The model states this rather than
+        cleanup is never total: every \texttt{omit} call re-adds itself. The model states this rather than
         pretending the context is empty.
 \end{enumerate}
 

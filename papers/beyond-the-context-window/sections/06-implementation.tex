@@ -9,6 +9,8 @@ projection of it (\S\ref{sec:design}).
 
 Six actions, one flat schema, exposed to the model as ordinary tool calls:
 
+\tabcap{tab:context-tool}{The six actions of the \texttt{context} tool.}
+
 \begin{center}
 \begin{tabular}{@{}llp{0.55\textwidth}@{}}
 \toprule
@@ -33,9 +35,10 @@ projection} is useful on its own, and it is small.
 
 Two scope facts matter for what the numbers in \S\ref{sec:evaluation} mean. Read-only kinds --- system
 entries, compaction summaries, bash executions, branch summaries --- are listed but are not edit
-targets, so they form a floor under the projection that no amount of pruning removes. And \texttt{search}
-covers editable kinds only: a compaction summary is listed but not searchable, and search matches an
-entry's own text, so a replaced item is found by its original content rather than by its replacement.
+targets, so they form a floor under the projection that no amount of eviction removes. And \texttt{search}
+covers editable kinds only: tool-call arguments are not searched at all, a compaction summary is listed
+but not searchable, and search matches an entry's own text, so a replaced item is found by its original
+content rather than by its replacement.
 
 \subsection{Delegation: result passing, not history passing}
 
@@ -54,7 +57,7 @@ Design points that the measurements depend on:
   \item \textbf{Depth bound.} Nesting is capped at 3, and the runtime enforces the cap: depth is
         recorded before the child is created, so a child cannot misreport its level.
   \item \textbf{Cache locality.} The child runs its own requests and its own compaction. The parent's
-        prefix cache is untouched; the child pays its own prefills; the only write-back is the result
+        prompt cache is untouched; the child pays its own prefills; the only write-back is the result
         text.
   \item \textbf{One child at a time.} Delegation is blocking, with no parallel mode. This is a hardware
         constraint stated as a design rule: a single-slot inference server such as \texttt{llama.cpp}

@@ -25,6 +25,13 @@
   pdfauthor={Julien BOUCARON}
 }
 
+% Numbered table captions without floats: \tabcap{label}{text} advances the table counter,
+% records the label (so prose can write Table~\ref{label}), and prints one centred caption line
+% directly above the tabular that follows it. Tables stay in place, next to their discussion.
+\newcommand{\tabcap}[2]{%
+  \refstepcounter{table}\label{#1}%
+  \begin{center}\small\textbf{Table~\thetable:} #2\end{center}}
+
 \setlist{itemsep=2pt, topsep=4pt}
 \setlength{\parskip}{4pt}
 
@@ -46,7 +53,7 @@ answers --- compaction, task handoff, external notes --- treat the window as the
 This paper separates the two quantities: the \emph{session} is the append-only history of the work, the
 \emph{context} is the projection of that history that one request sees.
 
-Once the projection is explicit, the agent can manage its own working set --- measure it, evict
+Once the projection is explicit, the model can manage its own working set --- measure it, evict
 judged-dead material without deleting it, retrieve from what it dropped, undo an eviction --- through
 ordinary tool calls over an immutable session log. We report a working implementation in the pi coding
 agent, and measurements of what that change costs.

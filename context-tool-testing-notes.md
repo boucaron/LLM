@@ -81,7 +81,7 @@ What this trace shows that the summary bullets above do not: the model **plans b
 
 > **Numbers in the trace are from 2026-12-09 and are kept verbatim.** Two of them have since changed: the omit cap is **128** (`1d7ed1b17`), so the 13 + 12 split the model planned would now be one call, and `list` caps at **32** items with `offset`/`kind` paging (`ae2849a16`), so `size: 100` no longer returns 100 lines. §3 repeats the same job under the current caps.
 
-## 2. llama.cpp backend: omitting mid-context forces a re-prefill (Mac M4, Qwen4-35B-A3B-ISTA-IQ3_XXS, 120k window)
+## 2. llama.cpp backend: omitting mid-context forces a re-prefill (Mac M4, Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS, 120k window)
 
 Server log from a session running pi with the context tool on a llama.cpp server (single slot; leading numbers are the server's own clock). The two full re-prefills after `release` lines are the cost of mid-context eviction:
 
