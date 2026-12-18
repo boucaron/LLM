@@ -39,7 +39,8 @@ to the model, plus measurements of what that change costs.
 \paragraph{Scope.} We claim architectural feasibility: a session can grow far beyond the window while
 the visible context stays bounded, and the model can recover what it dropped. We do not claim that
 this is faster, cheaper, or better than compaction at a given task. No task-quality comparison exists
-in this work; \S\ref{sec:evaluation} states the protocol that would produce one.
+in this work; \S\ref{sec:evaluation} lists the gap, and \S\ref{sec:discussion} gives the protocol that
+would produce one.
 
 \paragraph{Why local models.} The design targets small, affordable models, where every token matters
 and the window is measured in tens of thousands rather than millions. That changes the question from
@@ -47,6 +48,16 @@ and the window is measured in tens of thousands rather than millions. That chang
 computation?} The local setting also makes the cache cost observable: a llama.cpp server reports its
 own prefill timings, so the price of an eviction is a number, not an estimate.
 
-A larger window raises what every request pays, whether the work needs the material or not; eviction at
-the cache level buys room by losing material, with no way back. A projection answers the same pressure
+A larger window raises what every request pays, whether the work needs the material or not --- prefix
+caching~\cite{anthropic2024caching} lowers the price of a repeated prefix but not the window that
+prefix occupies, and an edit to the middle of the context still invalidates the cache from that point.
+\S\ref{sec:evaluation} measures both halves: a 99.9\% cache-read rate on a session fed tokens far beyond
+its window, and the re-prefill an edit to the middle forces. Eviction at the cache level buys room by
+losing material, with no way back. A projection answers the same pressure
 differently: the context stays small enough to afford, and what leaves it can be asked back.
+
+\paragraph{Roadmap.} \S\ref{sec:background} fixes the terms; \S\ref{sec:related} and
+\S\ref{sec:approaches} position the design against prior systems and the three standard responses;
+\S\ref{sec:design} and \S\ref{sec:implementation} give the mechanism and its shipped surface;
+\S\ref{sec:evaluation} measures what it costs; \S\ref{sec:discussion} bounds what the numbers show;
+\S\ref{sec:outlook} asks what an owned projection makes possible.

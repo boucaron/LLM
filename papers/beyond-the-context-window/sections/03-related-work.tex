@@ -4,11 +4,14 @@
 
 \paragraph{Agent memory and operating-system framing.} MemGPT~\cite{packer2023memgpt} and successor
 Letta~\cite{letta2026} give an LLM a paged memory hierarchy: core memory blocks in context,
-external storage outside it, with the model moving material between the two. That is the closest
-precedent, and the difference here is deliberate. There are no memory blocks and no side storage: the
-session file \emph{is} the memory. Eviction is reversible by construction, because nothing is copied
-back out of a side tier. And the model edits its own projection of an immutable log instead of
-transcribing material between tiers.
+external storage outside it, with the model moving material between the two. Evicted material there
+stays retrievable from archival storage, and Letta's agents carry memory across sessions; this paper
+has no archival tier and no persistence across sessions --- dropped material comes back through search
+over the session log itself. They come closest, and the difference here is deliberate. There are no
+memory blocks and no side storage: the session file \emph{is} the memory. An eviction is undone by
+appending the opposite edit rather than by copying material back out of a tier, and the model edits its
+own projection --- the per-request view over an immutable log that \S\ref{sec:design} defines ---
+instead of transcribing material between tiers.
 
 \paragraph{Inference-level context management.} Two lines of work manage context without asking the
 model. Extension raises the bound: YaRN stretches a base model's window past its trained
@@ -39,11 +42,12 @@ is the empirical reason a smaller working set can be better rather than merely c
 not test that effect; it is the motivation for the design, not a claim made here.
 
 \paragraph{Decomposition and delegation.} Multi-agent decomposition and sub-agent patterns are widespread
-in coding harnesses. What this work adds is not the pattern but the accounting: the child's trajectory
+in coding harnesses; OpenHands lists coordination between multiple agents among its platform
+capabilities~\cite{wang2024openhands}. What this work adds is not the pattern but the accounting: the child's trajectory
 never enters the parent's context, the parent keeps only the answer, and the cost of the delegation is
 measurable through the parent's own usage tally.
 
 \paragraph{Prompt caching.} Provider-side prompt caching~\cite{anthropic2024caching} and the per-slot
 prompt cache of a local \texttt{llama.cpp} server~\cite{llamacpp2026} make context edits expensive rather
-than free. This is the constraint the design is honest about: the benefit of eviction is paid for by a
-re-prefill at the edit point, and \S\ref{sec:evaluation} measures that price on local hardware.
+than free. The benefit of eviction is paid for by a re-prefill at the edit point, and \S\ref{sec:evaluation}
+measures that price on local hardware.

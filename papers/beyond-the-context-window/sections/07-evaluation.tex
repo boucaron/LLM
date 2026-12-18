@@ -80,8 +80,8 @@ A single pi session ran \textbf{58.7 hours} --- 2026-12-13T10:09Z to 2026-12-15T
 days, one session id, never restarted --- and shipped its work, pushing \texttt{70b147f6d} on
 \texttt{me/context-call-return-tool} at 2026-12-15T20:34Z. Its final turn omitted the dead middle of
 the context and then reported the work complete; both figures for that turn are given, per the rule
-above: the tool's estimator reported the context dropping from 69{,}805 to 26{,}241 tokens
-($26{,}241 \div 120{,}000 = 22\%$ of the window), while the provider reported that turn's request at
+above. The tool's estimator reported the context dropping from 69{,}805 to 26{,}241 tokens
+($26{,}241 \div 120{,}000 = 22\%$ of the window). The provider reported that turn's request at
 $16{,}315 + 14{,}032 = 30{,}347$ prompt tokens ($30{,}347 \div 120{,}000 = 25.3\%$ of the window), with
 its 219 completion tokens reported separately. These figures are read from that session's log:
 7{,}531 JSONL entries, 9.5 MB,
@@ -228,12 +228,12 @@ after the second & 12{,}112 & 63 s\\
 The compute graph is not the problem: \texttt{graphs reused} climbs while \texttt{graph reallocs} stays
 at zero. What was lost is the KV state. The economics are then simple --- one re-prefill paid once,
 against every later request sending fewer tokens --- and the break-even depends on how many requests
-follow the edit and how long the session runs. That is the model we state in \S\ref{sec:discussion} and
-do not yet test.
+follow the edit and how long the session runs. \S\ref{sec:discussion} states that model; this paper does
+not yet test it.
 
 \subsection{What is not measured}
 
-Stated plainly, because the gap is the reason this paper is a feasibility report:
+These gaps are why this paper is a feasibility report:
 
 \begin{itemize}
   \item \textbf{Organic pruning.} Both eviction runs were forced: an operator asked for them. No

@@ -2,7 +2,8 @@
 %
 % Verified 2026-12-17 against arXiv, ACL Anthology, Crossref, the NeurIPS proceedings
 % site, and the publishers' own pages. Every entry was checked for authors, title,
-% venue, volume, pages and identifier; nothing here is from memory.
+% venue, volume, pages and identifier; nothing here is from memory. The one later
+% addition (wang2024openhands, 2026-12-18) was verified against the arXiv API record.
 %
 % Style note: the build uses BibTeX `plain`, which renders author, title, booktitle /
 % journal, year, volume, pages, publisher, address, howpublished and note --- and
@@ -187,6 +188,29 @@
 % "Llama 4 Herd") was removed by arXiv administrators for incorrect authorship, and the
 % 10M figure exists only in Meta's model card and blog. Gemini 1.5 carries the claim.
 
+% --- Decomposition and multi-agent platforms ------------------------------------
+
+% Verified 2026-12-18 against the arXiv API record (id_list=2407.16741): submitted
+% 2024-07-23, revised 2025-04-18; the record's comment field states acceptance at
+% ICLR 2025. All 24 authors are listed as the record gives them. Cited in \S3 only for
+% multi-agent coordination as a platform capability, which the abstract states; no
+% compaction claim is attached to this entry.
+@misc{wang2024openhands,
+  author       = {Wang, Xingyao and Li, Boxuan and Song, Yufan and
+                  Xu, Frank F. and Tang, Xiangru and Zhuge, Mingchen and
+                  Pan, Jiayi and Song, Yueqi and Li, Bowen and
+                  Singh, Jaskirat and Tran, Hoang H. and Li, Fuqiang and
+                  Ma, Ren and Zheng, Mingzhang and Qian, Bill and
+                  Shao, Yanjun and Muennighoff, Niklas and Zhang, Yizhe and
+                  Hui, Binyuan and Lin, Junyang and Brennan, Robert and
+                  Peng, Hao and Ji, Heng and Neubig, Graham},
+  title        = {{OpenHands}: An Open Platform for {AI} Software Developers as
+                  Generalist Agents},
+  year         = {2024},
+  howpublished = {\url{https://arxiv.org/abs/2407.16741}},
+  note         = {arXiv preprint arXiv:2407.16741, revised 2025; accepted at ICLR 2025}
+}
+
 % --- Deliberately not cited ------------------------------------------------------
 
 % SWE-bench (Jimenez et al., arXiv:2310.06770) is verified but not cited: this version
@@ -194,3 +218,7 @@
 % follow-up that runs the task suite.
 % Reflexion / Voyager / Generative Agents: not cited; the delegation framing in this
 % version is accounted for by the parent's own usage tally, not by prior work.
+% Claude Code compaction: not cited. The behavior lives in product documentation at URLs
+% that move; no stable record was verified, so the harness-compaction sentences stay
+% generic. OpenHands (wang2024openhands) is cited for multi-agent coordination only;
+% its record does not establish a compaction claim, so none is attached.
