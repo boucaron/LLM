@@ -5,8 +5,9 @@
 When a session grows beyond what can be presented in a single request,
 a harness must decide what information to make available to the model.
 Three broad approaches illustrate different ways of handling this
-problem. They differ in how they manage the session, the context, and
-the information retained for later use.
+problem. Table~\ref{tab:approaches} contrasts them. They differ in how
+they manage the session, the context, and the information retained for
+later use.
 
 \tabcap{tab:approaches}{Three approaches to managing context growth.}
 
@@ -87,7 +88,9 @@ current session without treating removal from context as removal
 from the retained record.
 
 That capability has a cost. Editing a projection can affect prompt
-cache reuse and require additional prefill work. In the evaluated
-setup, the cost of a mid-context edit is compared with the tokens
-saved on subsequent requests (\S\ref{sec:evaluation}).
+cache reuse and require additional prefill work. In the evaluated setup,
+\S\ref{sec:evaluation} measures that cost for a mid-context edit; the
+saving side --- tokens avoided on subsequent requests --- is not measured
+here, and \S\ref{sec:discussion} states the trade-off as a framework
+rather than a result.
 

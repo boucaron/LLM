@@ -2,12 +2,12 @@
 
 \section{Related work}\label{sec:related}
 
-\paragraph{Agent memory and operating-system framing.}
+\paragraph{Memory hierarchies.}
 MemGPT~\cite{packer2023memgpt} and its successor Letta~\cite{letta2026}
-give an LLM control over a memory hierarchy: core memory blocks are
-included in context, while additional material is held in external
-storage and can be moved into or out of the active context. Letta also
-supports memory across sessions. The approach in this paper makes a
+frame an agent as a memory hierarchy: core blocks are included in
+context, while additional material is held in external storage and can
+be moved into or out of the active context. Letta also supports memory
+across sessions. The approach in this paper makes a
 different architectural choice. It introduces no separate archival
 tier: the session file is the retained record, and the model edits the
 projection of that record presented in each request. Material removed

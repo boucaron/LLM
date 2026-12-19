@@ -8,7 +8,7 @@ The implementation extends machinery already present in the harness:
 an append-only session log, from which each request is constructed as
 a projection (\S\ref{sec:design}). The new capability is exposed to
 the model through a single tool, \texttt{context}, with six actions
-and one flat schema.
+and one flat schema. Table~\ref{tab:context-tool} lists them.
 
 \tabcap{tab:context-tool}{The six actions of the \texttt{context} tool.}
 
@@ -32,9 +32,10 @@ current projection, identify material that no longer needs to be
 visible, edit it, and retrieve or restore it when needed. The
 underlying session history remains intact.
 
-The implementation is deliberately small. The six-action surface
-comprises 775 lines of source and 1{,}233 lines of tests; the first
-three actions alone shipped in 348. Every operation is bounded:
+The implementation is deliberately small. On the branch cited in
+Appendix~\ref{sec:provenance}~\cite{pifork2026}, the six-action surface
+comprises 775 lines of source and 1{,}233 lines of tests; the first three
+actions alone shipped in 348. Every operation is bounded:
 an \texttt{omit} call accepts at most 128 targets, \texttt{restore}
 at most 32, \texttt{replace} one target, and \texttt{list} returns
 at most 32 items per call. Replacement text is capped at
@@ -88,9 +89,9 @@ limit is enforced by the harness rather than relying on the
 model to report its own level.
 
 \item \textbf{Sequential execution.} Delegation is blocking, with
-no parallel mode. Under the hardware constraints of this setup,
-a single KV cache is used, with its memory and compute committed
-to the call in flight. When the child finishes, the parent must
+no parallel mode. The evaluated setup runs one slot and a single KV cache
+(\S\ref{sec:evaluation}), so its memory and compute are committed to the
+call in flight. When the child finishes, the parent must
 perform its prefill again.
 
 \end{itemize}

@@ -4,9 +4,10 @@
 
 This paper was written using the implementation it describes: the same
 harness~\cite{earendil2026}, the actions of \S\ref{sec:implementation}, and
-the one-sequence setup measured in \S\ref{sec:evaluation}. The harness
-maintained the following tally while the paper was being written, on the
-pi fork and branch \texttt{me/context-call-return-tool}~\cite{pifork2026}:
+the single-slot setup measured in \S\ref{sec:evaluation}. The harness
+maintained the following tally while the paper was being written. It ran
+on the pi fork, on the branch
+\texttt{me/context-\allowbreak call-return-tool}~\cite{pifork2026}:
 
 \begin{center}
 \begin{minipage}{0.94\linewidth}
@@ -19,8 +20,8 @@ delegations 24 $\bullet$ $\uparrow$782k $\downarrow$557k $\bullet$ 12M cache
 \end{center}
 
 Two details are particularly relevant. The model string is the session-log
-alias; its relationship to the served weights is described in
-\S\ref{sec:evaluation}. The delegation count records twenty-four calls that
+alias; \S\ref{sec:evaluation} sets out how that alias is tied to the served
+weights. The delegation count records twenty-four calls that
 returned answers rather than their execution trajectories. This is an
 instance of the result-passing behavior described in
 \S\ref{sec:implementation}, not a measurement of delegation cost or quality.
@@ -31,10 +32,9 @@ One episode from that session illustrates the context-management mechanism.
 At the operator's request, the agent inspected 405 items, including their
 identifiers and token costs. It selected 109 items---completed tool results
 and the turns that produced them---for removal in a single call. The reported
-context size fell from 60,618 to 18,882 tokens, freeing 41,736 tokens. The
-cache hit rate remained at 99.4\% through the eviction because the removed
-material was at the tail of the context: the already-computed prefix was not
-invalidated.
+context size fell from 60,618 to 18,882 tokens, freeing 41,736 tokens. No
+cache measurement accompanied this episode: nothing is claimed here about
+how the eviction affected the runtime's cached state.
 
 The distinction in agency matters. The operator requested the pruning; the
 model chose which items to remove and issued the call. This is one episode in

@@ -3,12 +3,12 @@
 \subsection{Environment and protocol}
 
 This section reports measurements from one machine and one local
-inference setup. The measurements include both controlled eviction
-runs and a longer development session. The latter predates the exact
-harness revision listed in Table~\ref{tab:environment}; its model
-identity is inferred from process records rather than directly
-recorded in the session log. These differences are stated where
-they affect interpretation.
+inference setup: an Apple M4 running llama.cpp 1.1.1-dev (build 12992),
+serving Qwen4-35B-A3B-GSQ-RCO-IQ3\_XXS over a 120,000-token context
+window. Table~\ref{tab:environment} records the full configuration.
+The measurements include both controlled eviction runs and a longer
+development session; where that session differs from this recorded
+configuration, \S\ref{sec:longsession} says so.
 
 The measurements address feasibility and operational behavior,
 not task quality. They ask whether a session can grow beyond the
@@ -17,11 +17,69 @@ work continues, and what computational cost those changes incur.
 They do not compare the quality of completed work against
 compaction or task handoff.
 
-[Keep the existing environment table here.]
+\tabcap{tab:environment}{Host, runtime and inference configuration for
+the measurements in this section.}
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{Host}}\\
+Operating system & macOS 27.2.1 (build 26B131), arm64\\
+Machine & Apple M4 (Mac16,12), Metal 4\\
+CPU & 10 cores: 4 performance, 6 efficiency\\
+Memory & 24 GiB unified\\
+\\
+\multicolumn{2}{@{}l}{\textbf{Runtime}}\\
+Harness & pi 1.10.0, Node.js v26.15.0\\
+Branch & \texttt{me/context-call-return-tool} at \texttt{aaffad6fe} (2026-12-16)\\
+\\
+\multicolumn{2}{@{}l}{\textbf{Inference}}\\
+Engine & llama.cpp 1.1.1-dev, build 12992, commit \texttt{a274a3948}\\
+Compiler & AppleClang 21.0.0.21000101, Darwin arm64\\
+Model & Qwen4-35B-A3B-GSQ-RCO-IQ3\_XXS (ISTA-DASLab), 2 shards\\
+Draft & ngram prompt lookup, Q8\_0 (speculative decoding)\\
+Window & \texttt{--ctx-size 120000}\\
+Layers & \texttt{--n-gpu-layers all}; embedding on CPU\\
+KV cache & \texttt{--cache-type-k q4\_0 --cache-type-v q4\_0}\\
+Attention & flash attention on\\
+Slots & \texttt{--parallel 1}, single slot\\
+Sampling & temp 1.0, top-$k$ 20, top-$p$ 0.95, min-$p$ 0\\
+Loading & \texttt{--load-mode mmap --lazy-mode on}\\
+\\
+\multicolumn{2}{@{}l}{\textbf{Measured throughput}}\\
+Prefill & 190--237 tokens/s (4.2--5.2 ms per token)\\
+\bottomrule
+\end{tabular}
+\end{center}
 
 Four details of this configuration bear on the measurements.
 
-[Keep the existing four configuration explanations here.]
+\textbf{The prefill rate is not a constant.} The three logged prefills
+ran at 236.95, 223.54 and 190.75 tokens per second, on 4,501, 18,562 and
+12,112 prompt tokens; Table~\ref{tab:environment} therefore gives a range
+rather than one number. On a hot machine the same configuration runs
+nearer 185 tokens per second, but that figure comes from practice on this
+machine rather than from these logs, and no logged run reached it. The
+eviction costs reported later in this section are wall-clock
+measurements, so they already carry whatever rate the machine was at when
+they were taken.
+
+\textbf{The KV cache is quantized.} With \texttt{q4\_0} K and V caches a
+slot holds far more cached prefix than at f16, so the cache survives
+longer between requests; the re-prefill that an eviction forces is
+unchanged in size, because the tokens still have to be recomputed. The
+measured cost is therefore a cost of recomputation, not of cache
+capacity.
+
+\textbf{One slot, one request.} \texttt{--parallel 1} is why delegation
+is blocking in the harness: a second concurrent request would queue behind
+the first, so a parent and a child cannot be served at once. This setup
+runs with no concurrency and a single KV cache, so all of the engine's
+memory and compute serve one context.
+
+\textbf{Speculative decoding is active.} The ngram draft changes decode
+throughput but not the prefill path, so the prefill figures in
+Table~\ref{tab:environment} are unaffected by the draft.
 
 Token counts are reported as returned by the inference provider.
 The projection tool also maintains its own token estimator. Where
@@ -50,8 +108,15 @@ indicates extensive reuse of repeated prompt material; it should
 not be read as evidence that processing the accumulated history
 was free.
 
-A longer example of the same separation --- 58.7 hours of work
-under one session id --- is reported next.
+All three figures are read from the harness's own footer tally for that
+session, which reports cumulative input tokens, cache reads, cache-hit
+rate and current context size against the window. No record ties that
+tally to a session id, so it cannot be established here whether it is the
+same observation as the 58.7-hour session reported next; the two are
+reported separately.
+
+A longer example of the same separation --- 58.7 hours of work under one
+session id --- is reported in \S\ref{sec:longsession}.
 
 \subsection{One session under load}\label{sec:longsession}
 
@@ -93,13 +158,57 @@ calls. These counts establish that the mechanism was exercised
 repeatedly during the session. They do not, by themselves, measure
 the value of each omission.
 
-[Keep the existing tool-call and context-size tables here.]
+Table~\ref{tab:tool-calls} lists the tool-call and context-edit counts
+that those edit figures come from.
 
-The session ran under an earlier harness build. The model identity
-is inferred from process records rather than directly recorded in
-the session log. The configuration row in
-Table~\ref{tab:environment} therefore describes the controlled
-measurements, not every detail of this historical session.
+\tabcap{tab:tool-calls}{Tool-call and context-edit counts in the long session.}
+
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{Tool calls (1{,}734)}}\\
+bash & 1{,}110\\
+edit & 231\\
+read & 199\\
+context & 167\\
+write & 27\\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Context edits (3{,}637)}}\\
+\texttt{omit} & 3{,}633\\
+\texttt{restore} & 4\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The reported context size per turn stayed bounded throughout. The
+statistics cover 1,880 of the 1,881 assistant turns: one turn
+(2026-12-13T17:22:27Z, stop reason \texttt{aborted}, empty content)
+reported no context, with every usage field zero. Table~\ref{tab:context-size}
+gives the distribution those figures summarize.
+
+\tabcap{tab:context-size}{Distribution of reported context size per turn.}
+
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{Reported context size (n = 1{,}880 turns)}}\\
+\midrule
+minimum & 6{,}446\\
+median & 57{,}745\\
+p90 (nearest rank) & 79{,}510\\
+maximum & 99{,}244\\
+turns above 60k & 841\\
+turns above 80k & 175\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The session ran under an earlier harness build, so the branch row of
+Table~\ref{tab:environment} does not apply to it. The served model was
+Qwen4-35B-A3B-GSQ-RCO-IQ3\_XXS, inferred from process identity rather than
+recorded: the session log names only the alias
+Qwen4-35B-A3B-ISTA-IQ3\_XXS, tied to these weights by a later \texttt{ps}
+listing of the server PIDs that spanned the measured window.
 
 \paragraph{Limits of this observation.}
 The log supports a concrete account of a long-running session, but
@@ -138,16 +247,32 @@ Two additional runs exercised the context tool in live sessions.
 In both, the model used the tool to omit material from its current
 projection. The evictions were requested by an operator; these
 runs therefore demonstrate the capability and its immediate
-effects, not autonomous selection by the model.
+effects, not autonomous selection by the model. Table~\ref{tab:forced-eviction}
+gives the visible context before and after each run.
 
-[Keep the existing forced-eviction table and run descriptions here.]
+\tabcap{tab:forced-eviction}{Visible context before and after each forced
+eviction run, as a share of the 120,000-token window.}
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & \textbf{Before} & \textbf{After}\\
+\midrule
+Run 1 (71\% of window) & 85{,}037 & 18{,}057 (15\%)\\
+Run 2 (63\% of window) & 75{,}917 & 12{,}180 (10\%)\\
+\bottomrule
+\end{tabular}
+\end{center}
 
 The two runs show that substantial portions of a live context can
-be removed while the session continues. In the first run, the
-remaining projection contained user messages and prose conclusions;
-tool traffic was omitted but remained addressable for restoration
-and search. In the second, a working session continued after a
-large omission and then underwent a further reduction.
+be removed while the session continues. In the first run, which began
+at roughly 82\% of the harness's compaction threshold, the remaining
+projection contained user messages and prose conclusions; tool traffic
+was omitted but remained addressable for restoration and search, and one
+omitted pull-request diff alone accounted for 12,835 tokens. In the
+second, a working session continued after a large omission --- a single
+call that removed 94 items at once --- and then underwent a further
+reduction.
 
 Two structural limits were visible in both runs:
 
@@ -176,12 +301,23 @@ similarity. When an \texttt{omit} or \texttt{replace} changes the
 middle of the prompt, the prefix before the edit can remain
 reusable, while the subsequent portion must be prefilled again.
 
-[Keep the existing eviction-cost table here.]
+\tabcap{tab:eviction-cost}{Re-prefill cost of two mid-context edits.}
 
-The two measured edits required 18,562 tokens (83.0 seconds) and
-12,112 tokens (63 seconds) of re-prefill, respectively. These
-measurements make the trade-off concrete: changing the projection
-can require recomputing part of the prompt that had previously
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Request} & \textbf{Tokens re-evaluated} & \textbf{Time}\\
+\midrule
+after the first mid-context edit & 18{,}562 & 83.0 s\\
+after the second & 12{,}112 & 63 s\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Table~\ref{tab:eviction-cost} reports both edits. Each required one
+re-prefill of the portion of the prompt that followed the edit point,
+paid once. These measurements make the trade-off concrete: changing the
+projection can require recomputing part of the prompt that had previously
 been cached.
 
 Whether this cost is worthwhile depends on what follows the edit.

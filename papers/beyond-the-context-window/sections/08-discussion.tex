@@ -29,8 +29,9 @@ the projected prompt by $\Delta$ tokens, subsequent requests
 can avoid processing those tokens, assuming they would otherwise
 have remained in the prompt.
 
-With prefill throughput $r$ tokens per second and $k$ subsequent
-requests, a simplified trade-off is:
+The measured prefill throughput in the evaluated setup runs at 190--237
+tokens per second (Table~\ref{tab:environment}). With that rate as $r$
+and $k$ subsequent requests, a simplified trade-off is:
 
 \[
 \underbrace{\frac{N-p}{r}}_{\text{one-time re-prefill}}
@@ -46,8 +47,9 @@ would otherwise have been processed on each subsequent request.
 Actual cache behavior, request sizes, and the number of requests
 following an edit all affect the result.
 
-On the measured hardware, one edit required 83 seconds of
-re-prefill. Against a session that continued for hours, this
+On the measured hardware, one of the two edits reported in
+Table~\ref{tab:eviction-cost} required 83 seconds of re-prefill.
+Against a session that continued for hours, this
 illustrates why a one-time cost can be acceptable when the
 resulting projection remains smaller over many subsequent
 requests. Hosted providers introduce a different calculation,
@@ -84,8 +86,9 @@ the return is a natural extension.
 
 \item \textbf{Implementation and evaluation independence.}
 The harness, context tool, and measurements were produced by
-the same author. The logs provide concrete operational evidence,
-but the interpretation has not been independently replicated.
+the same author, and the paper itself was written with that harness
+(Appendix~\ref{sec:provenance}). The logs provide concrete operational
+evidence, but the interpretation has not been independently replicated.
 The results should be read as an implementation report rather
 than an independent comparative evaluation.
 

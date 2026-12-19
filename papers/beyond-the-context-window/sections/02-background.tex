@@ -98,45 +98,25 @@ particular management strategy.
 
 Separating retention from visibility makes these concerns independent.
 Retention concerns what the application preserves; visibility concerns
-what is included in a particular model request.
+what is included in a particular model request. Table~\ref{tab:retention-visibility}
+contrasts the two dimensions.
 
 \tabcap{tab:retention-visibility}{Retention and visibility as independent
 dimensions of an LLM application.}
 
-\begin{center}
-
-\begin{tabular}{@{}lll@{}}
-
+% Fixed-width columns keep the table inside the text block.
+\begin{center}\small
+\begin{tabular}{@{}l p{0.31\linewidth} p{0.31\linewidth}@{}}
 \toprule
-
 & \textbf{Retention} & \textbf{Visibility}\\
-
 \midrule
-
-What it describes
-& What the session preserves
-& What a request exposes\\
-
-Changed by
-& Appending session events
-& Changing the projection\\
-
-Primary constraint
-& Storage and retention policy
-& Context-window capacity\\
-
-Cost of change
-& Storage and persistence
-& Context construction and possible cache invalidation\\
-
-Reversible
-& Depends on retained history
-& Yes, while the underlying material remains available\\
-
+What it describes & What the session preserves & What a request exposes\\
+Changed by & Appending session events & Changing the projection\\
+Primary constraint & Storage and retention policy & Context-window capacity\\
+Cost of change & Storage and persistence & Context construction and possible cache invalidation\\
+Reversible & Depends on retained history & Yes, while the underlying material remains available\\
 \bottomrule
-
 \end{tabular}
-
 \end{center}
 
 The two dimensions can therefore evolve independently. Information

@@ -110,10 +110,12 @@ the context-window constraint. Furthermore, modifying an earlier part
 of the context can invalidate the cached suffix and require additional
 prefill computation.
 
-The evaluation therefore measures both the benefits and costs of
-context projection: a 99.9\% cache-read rate on a session containing
-far more input tokens than the available context window, and the
-re-prefill cost associated with modifying the middle of the context.
+The evaluation therefore measures what context projection costs: the
+re-prefill incurred when the middle of a cached context is modified. The
+saving side --- tokens avoided on later requests --- and any task-level
+benefit remain unmeasured. That a session holding far more input tokens
+than its window can show a 99.9\% cache-read rate is reported as an
+observation, not as a measured benefit.
 The proposed mechanism provides another way to address this pressure:
 retain the complete session history while dynamically controlling
 what is visible to the model, with the ability to recover previously
