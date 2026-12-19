@@ -21,3 +21,23 @@ served weights as \S\ref{sec:evaluation} explains. The delegation line is the co
 argument depends on: twenty-four calls returned answers rather than trajectories, which is the property
 \S\ref{sec:implementation} claims and \S\ref{sec:outlook} leaves unmeasured. A paper about not fitting a
 session into a window was written inside one.
+
+One episode from that session. Asked to shrink its own context, the agent first listed 405 items with their
+identifiers and token costs, then named 109 of them --- completed tool results and the turns that produced
+them --- for removal in a single call. The window went from 60,618 to 18,882 tokens, freeing 41,736, and
+occupancy fell from 43.9\% to 18.1\% of 120k. The cache hit rate stayed at 99.4\% through the eviction,
+because it happened at the tail: nothing already computed in the prefix was invalidated. Two qualifications.
+The pruning was requested by the operator, not initiated by the model --- the model chose which items to drop
+and issued the call. And one session with no baseline is an illustration, not a measurement.
+
+% Non-floating on purpose: these are artifacts quoted in place, and a float would drift past the
+% bibliography. Nothing references them by number.
+\begin{center}
+\includegraphics[width=0.84\linewidth]{figures/context-request.png}\\[3pt]
+{\small\itshape The session asked to shrink its own context: 43.9\% of a 120k window occupied.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=0.86\linewidth]{figures/context-result.png}\\[3pt]
+{\small\itshape After the eviction call: 18,882 tokens left, 18.1\% of the window occupied.}
+\end{center}
