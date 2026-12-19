@@ -48,21 +48,31 @@
 
 \maketitle
 
+
 \begin{abstract}
-An agent coding session accumulates more material than its context window can hold, and the usual
-answers --- compaction, task handoff, external notes --- treat the window as the limit of the session.
-This paper separates the two quantities: the \emph{session} is the append-only history of the work, the
-\emph{context} is the projection of that history that one request sees.
+An agent coding session accumulates a history of work that can grow far beyond
+the context window available to any one request. This paper explores an
+architectural possibility: separating the \emph{session}, the append-only
+history of the work, from the \emph{context}, the projection of that history
+visible to the model for a particular request.
 
-Once the projection is explicit, the model can manage its own working set --- measure it, evict
-judged-dead material without deleting it, retrieve from what it dropped, undo an eviction --- through
-ordinary tool calls over an immutable session log. We report a working implementation in the pi coding
-agent, and measurements of what that change costs.
+Making this projection explicit gives the model a new degree of control over
+its own working set. Through ordinary tool calls, it can inspect context size,
+select material to omit without deleting it from the session, search for
+previously omitted material, and restore it when needed. We implement this
+mechanism in the pi coding agent and examine its operation in a substantial
+real-world session, including the costs and constraints of changing the
+projection.
 
-What the measurements establish is architectural feasibility, not performance. No task-quality
-comparison against compaction or handoff exists yet, and the delegation half has an instrument but no
-numbers. We give the cost model that would settle the question, and the experiments that would run it.
+The implementation demonstrates that session history can be retained
+independently of the context assembled for each request, and that the model
+can actively manage this view. This is not a replacement for compaction,
+task handoff, or external notes, but an additional capability that can
+complement them and enable new agent designs. We describe the implementation,
+report initial measurements, and identify the questions and experiments
+that this capability makes possible.
 \end{abstract}
+
 
 \tableofcontents
 
