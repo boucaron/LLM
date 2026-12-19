@@ -1,0 +1,23 @@
+% 10-appendix.tex — provenance note: the paper was written with the system it describes.
+
+\section{Provenance}\label{sec:provenance}
+
+This paper was written using the implementation it describes: the same harness~\cite{earendil2026}, the
+actions of \S\ref{sec:implementation}, under the one-sequence setup \S\ref{sec:evaluation} measures. The tally the
+harness kept while the text was being written, quoted as it prints:
+
+\begin{center}
+\begin{minipage}{0.94\linewidth}
+\ttfamily\small
+~/dev/ideas/pi/pi (me/context-call-return-tool)\\[2pt]
+$\uparrow$196k $\downarrow$122k R6.2M CH99.9\% 34.9\%/120k (auto)\quad
+Qwen4-35B-A3B-ISTA-IQ3\_XXS\_WRITE $\bullet$ high\\[2pt]
+delegations 24 $\bullet$ $\uparrow$782k $\downarrow$557k $\bullet$ 12M cache
+\end{minipage}
+\end{center}
+
+Two readings are worth stating and no others. The model string is the session-log alias, tied to the
+served weights as \S\ref{sec:evaluation} explains. The delegation line is the count this paper's own
+argument depends on: twenty-four calls returned answers rather than trajectories, which is the property
+\S\ref{sec:implementation} claims and \S\ref{sec:outlook} leaves unmeasured. A paper about not fitting a
+session into a window was written inside one.
