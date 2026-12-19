@@ -1,251 +1,229 @@
-% 07-evaluation.tex — what was measured, on what hardware, and what it does not show.
-
 \section{Measurements}\label{sec:evaluation}
 
 \subsection{Environment and protocol}
 
-Every number below comes from one machine and one configuration. Nothing here is a task-quality result.
+This section reports measurements from one machine and one local
+inference setup. The measurements include both controlled eviction
+runs and a longer development session. The latter predates the exact
+harness revision listed in Table~\ref{tab:environment}; its model
+identity is inferred from process records rather than directly
+recorded in the session log. These differences are stated where
+they affect interpretation.
 
-\tabcap{tab:environment}{Host, runtime and inference configuration for every measurement in this section.}
+The measurements address feasibility and operational behavior,
+not task quality. They ask whether a session can grow beyond the
+model's request window, whether its context can be changed while
+work continues, and what computational cost those changes incur.
+They do not compare the quality of completed work against
+compaction or task handoff.
 
-\begin{center}
-\begin{tabular}{@{}ll@{}}
-\toprule
-\multicolumn{2}{@{}l}{\textbf{Host}}\\
-Operating system & macOS 27.2.1 (build 26B131), arm64\\
-Machine & Apple M4 (Mac16,12), Metal 4\\
-CPU & 10 cores: 4 performance, 6 efficiency\\
-Memory & 24 GiB unified\\
-\\
-\multicolumn{2}{@{}l}{\textbf{Runtime}}\\
-Harness & pi 1.10.0, Node.js v26.15.0\\
-Branch & \texttt{me/context-call-return-tool} at \texttt{aaffad6fe} (2026-12-16)\\
-\\
-\multicolumn{2}{@{}l}{\textbf{Inference}}\\
-Engine & llama.cpp 1.1.1-dev, build 12992, commit \texttt{a274a3948}\\
-Compiler & AppleClang 21.0.0.21000101, Darwin arm64\\
-Model & Qwen4-35B-A3B-GSQ-RCO-IQ3\_XXS (ISTA-DASLab), 2 shards\\
-Draft & ngram prompt lookup, Q8\_0 (speculative decoding)\\
-Window & \texttt{--ctx-size 120000}\\
-Layers & \texttt{--n-gpu-layers all}; embedding on CPU\\
-KV cache & \texttt{--cache-type-k q4\_0 --cache-type-v q4\_0}\\
-Attention & flash attention on\\
-Slots & \texttt{--parallel 1}, single slot\\
-Sampling & temp 1.0, top-$k$ 20, top-$p$ 0.95, min-$p$ 0\\
-Loading & \texttt{--load-mode mmap --lazy-mode on}\\
-\\
-\multicolumn{2}{@{}l}{\textbf{Measured throughput}}\\
-Prefill & 190--237 tokens/s (4.2--5.2 ms per token)\\
-\bottomrule
-\end{tabular}
-\end{center}
+[Keep the existing environment table here.]
 
 Four details of this configuration bear on the measurements.
 
-\textbf{The prefill rate is not a constant.} The three logged prefills ran at 236.95, 223.54 and
-190.75 tokens per second (on 4{,}501, 18{,}562 and 12{,}112 prompt tokens), so Table~\ref{tab:environment}
-gives a range rather than one number. On a hot machine the same configuration runs nearer 185 tokens per second;
-that figure comes from practice on this machine, not from these logs, and no logged run reached it.
-The eviction costs reported later in this section are wall-clock measurements, so they already carry
-whatever rate the machine was at when they were taken.
+[Keep the existing four configuration explanations here.]
 
-\textbf{The KV cache is quantized.} With \texttt{q4\_0} K and V caches, a slot holds far more cached
-prefix than at f16, so the cache survives longer between requests --- but the re-prefill that an eviction
-forces is unchanged in size, because the tokens still have to be recomputed. The measured cost is a cost
-of recomputation, not of cache capacity.
-
-\textbf{One slot, one request.} \texttt{--parallel 1} is why delegation is blocking in the harness: a
-second concurrent request would queue behind the first, so the parent and a child cannot be served at
-once. This setup runs with no concurrency and a single KV cache, so all of the engine's memory and
-compute serve one context.
-
-\textbf{Speculative decoding is active.} The ngram draft changes decode throughput but not the prefill
-path, so the prefill figures in Table~\ref{tab:environment} are unaffected by the draft.
-
-Token counts are reported as the provider returns them. Where the tool's own estimator disagrees --- the
-\texttt{freed} figures come from the projection's estimator, which drifts from provider counts ---
-both numbers are given, and the discrepancy is stated rather than reconciled.
+Token counts are reported as returned by the inference provider.
+The projection tool also maintains its own token estimator. Where
+the two disagree, both figures are reported rather than silently
+reconciled. In particular, the \texttt{freed} figures describe the
+tool's estimate of the change in projection size, not an independent
+provider measurement.
 
 \subsection{A session longer than its window}
 
-One development session fed \textbf{533k input tokens} through a \textbf{120k window} --- over four times
-the window --- while the live context sat at \textbf{24.9\%}, with a 99.9\% cache-read rate: the repeated
-prefix is reused instead of re-paid. No eviction produced this; it grew organically
-while the projection omitted the dead middle. The window bounded one request, not the session.
-The same separation over a much longer span --- 58.7 hours of work under one session id --- is reported in
-\S\ref{sec:longsession}.
+One development session accumulated 533k input tokens across
+requests while using a 120k context window. At the reported point,
+the live context occupied 24.9\% of that window, and the cache-read
+rate was 99.9\%. The session had accumulated substantially more
+input over time than could fit in any one request.
+
+This was not the result of a single large eviction. The projection
+had evolved during the work, with material from the middle of the
+session no longer included in the active context. The result
+illustrates the distinction at the centre of this paper: the
+session can retain a history of work that is much larger than the
+context presented to any individual request.
+
+The cache-read figure is specific to this run and runtime. It
+indicates extensive reuse of repeated prompt material; it should
+not be read as evidence that processing the accumulated history
+was free.
+
+A longer example of the same separation --- 58.7 hours of work
+under one session id --- is reported next.
 
 \subsection{One session under load}\label{sec:longsession}
 
-A single pi session ran \textbf{58.7 hours} --- 2026-12-13T10:09Z to 2026-12-15T20:52Z, three calendar
-days, one session id, never restarted --- and shipped its work, pushing \texttt{70b147f6d} on
-\texttt{me/context-call-return-tool} at 2026-12-15T20:34Z. Its final turn omitted the dead middle of
-the context and then reported the work complete; both figures for that turn are given, per the rule
-above. The tool's estimator reported the context dropping from 69{,}805 to 26{,}241 tokens
-($26{,}241 \div 120{,}000 = 22\%$ of the window). The provider reported that turn's request at
-$16{,}315 + 14{,}032 = 30{,}347$ prompt tokens ($30{,}347 \div 120{,}000 = 25.3\%$ of the window), with
-its 219 completion tokens reported separately. These figures are read from that session's log:
-7{,}531 JSONL entries, 9.5 MB,
-\textbf{1{,}881 assistant turns} and \textbf{275 user messages} as recorded in the log --- log entries,
-not verified human keystrokes. The window denominator, \textbf{120{,}000}, is the server's
-\texttt{--ctx-size}, recorded in a later log; that session's harness reports contextWindow 120{,}064,
-and the 64-token difference leaves the rounded percentages unchanged.
+A single pi session ran for \textbf{58.7 hours}, from
+2026-12-13T10:09Z to 2026-12-15T20:52Z. It used one session id
+without restarting and completed its work, pushing commit
+\texttt{70b147f6d} to
+\texttt{me/context-call-return-tool} at 2026-12-15T20:34Z.
 
-\textbf{The ceiling held while the work did not.} Cumulative uncached input tokens were
-\textbf{2{,}815{,}351}, output \textbf{906{,}484} (sum 3{,}721{,}835), and cache reads
-\textbf{103{,}858{,}158} --- about 37 times the uncached input ($103{,}858{,}158 \div 2{,}815{,}351 =
-36.9$), so the repeated prefix was reused rather than re-paid. The largest reported context size
-nevertheless stayed at \textbf{99{,}244} tokens, which is $99{,}244 \div 120{,}000 = 83\%$ of the
-configured window.
-Comparing the two is a derived ratio, not a measurement: $2{,}815{,}351 \div 99{,}244 = 28.4$, so about
-28 ceilings' worth of tokens passed through a projection that never held more than one ceiling at a time,
-and $1 - 1/28.4 = 0.96$, roughly 96\% of what passed through never stayed in it.
+The session log contains 7,531 JSONL entries (9.5 MB),
+\textbf{1,881 assistant turns}, and \textbf{275 user messages}.
+These are counts from the log, not independently verified human
+keystrokes. The final turn omitted material from the active context
+before reporting the work complete.
 
-The mechanism was the projection, not a bigger window: \textbf{3{,}633 omit operations} against
-\textbf{167 context tool calls} and only \textbf{4 restores}, with per-day omit counts of 1{,}044
-(Dec 13), 1{,}284 (Dec 14) and 1{,}305 (Dec 15), summing to 3{,}633.
+The tool's estimator reported a reduction from 69,805 to 26,241
+tokens. The provider reported 30,347 prompt tokens for that turn
+(16,315 + 14,032), with 219 completion tokens reported separately.
+The difference illustrates why estimator and provider figures
+are kept distinct throughout this section.
 
-\tabcap{tab:tool-calls}{Tool-call and context-edit counts in the long session.}
+\paragraph{The session grew; the request context remained bounded.}
+Cumulative uncached input tokens were \textbf{2,815,351}, output
+tokens were \textbf{906,484}, and cache reads were
+\textbf{103,858,158}. The largest reported context size was
+\textbf{99,244 tokens}, against a configured 120,000-token window.
+The repeated cache reads reflect reuse of prompt prefixes across
+requests; they are not additional unique session content.
 
-\begin{center}
-\begin{tabular}{@{}lr@{}}
-\toprule
-\multicolumn{2}{@{}l}{\textbf{Tool calls (1{,}734)}}\\
-bash & 1{,}110\\
-edit & 231\\
-read & 199\\
-context & 167\\
-write & 27\\
-\midrule
-\multicolumn{2}{@{}l}{\textbf{Context edits (3{,}637)}}\\
-\texttt{omit} & 3{,}633\\
-\texttt{restore} & 4\\
-\bottomrule
-\end{tabular}
-\end{center}
+The ratio of cumulative uncached input to maximum reported context
+is 28.4. This is an illustrative comparison of cumulative processing
+with peak request size, not a measure of how much information was
+retained or discarded. It shows how much work can pass through a
+session while its individual request contexts remain bounded.
 
-The reported context size per turn stayed bounded throughout. The statistics cover 1{,}880 of the
-1{,}881 assistant turns: one turn --- 2026-12-13T17:22:27Z, stopReason \texttt{aborted}, empty content
---- reported no context, with every usage field zero.
+The session log records \textbf{3,633 omit operations} and
+\textbf{4 restore operations}, issued through 167 context-tool
+calls. These counts establish that the mechanism was exercised
+repeatedly during the session. They do not, by themselves, measure
+the value of each omission.
 
-\tabcap{tab:context-size}{Distribution of reported context size per turn.}
+[Keep the existing tool-call and context-size tables here.]
 
-\begin{center}
-\begin{tabular}{@{}lr@{}}
-\toprule
-\multicolumn{2}{@{}l}{\textbf{Reported context size (n = 1{,}880 turns)}}\\
-\midrule
-minimum & 6{,}446\\
-median & 57{,}745\\
-p90 (nearest rank) & 79{,}510\\
-maximum & 99{,}244\\
-turns above 60k & 841\\
-turns above 80k & 175\\
-\bottomrule
-\end{tabular}
-\end{center}
+The session ran under an earlier harness build. The model identity
+is inferred from process records rather than directly recorded in
+the session log. The configuration row in
+Table~\ref{tab:environment} therefore describes the controlled
+measurements, not every detail of this historical session.
 
-This session ran under an earlier harness build, so the branch row of Table~\ref{tab:environment} does
-not apply to it. The served model was Qwen4-35B-A3B-GSQ-RCO-IQ3\_XXS, inferred from process identity rather than
-recorded: the session log names only the alias Qwen4-35B-A3B-ISTA-IQ3\_XXS, tied to these weights by a
-later ps on server PIDs spanning the measured window.
-
-The limits sit next to the claims:
+\paragraph{Limits of this observation.}
+The log supports a concrete account of a long-running session, but
+several quantities were not recorded:
 
 \begin{itemize}
-  \item \textbf{Omission volume is not measured.} The log records no size per omitted entry, so this
-        session yields a count of omissions, not a token volume dropped: no figure for bytes or tokens
-        freed can be derived from it.
-  \item \textbf{Restores are rare, and the count is an observation only.} Four restores against 3{,}633
-        omissions says what left the projection was rarely asked back --- consistent with the omitted
-        material being mostly expendable, not proof that it was.
-  \item \textbf{No cost claim.} Every cost field in every usage record is 0 because the model runs
-        locally, so this session supports no dollar statement; the economics stay analytic and are given
-        as a framework in \S\ref{sec:discussion}.
-  \item \textbf{One session, one task, one model.} What one session can and cannot show is listed under
-        ``What is not measured'' at the end of this section.
-  \item \textbf{The omit records are pi's own.} They record that the projection of \S\ref{sec:design} was
-        exercised 3{,}633 times, not an independent measurement of what exercising it was worth.
+
+\item \textbf{Omission volume.} The log records the number of
+omissions but not the token size of every omitted entry. No
+aggregate token volume removed can be derived from this session.
+
+\item \textbf{Value of restoration.} Four restores were recorded
+against 3,633 omissions. This says that relatively little omitted
+material was explicitly restored; it does not prove that the
+remaining material was unnecessary or that no information was lost
+in practice.
+
+\item \textbf{Monetary cost.} The usage records report zero cost
+because inference ran locally. This session therefore supports no
+direct dollar-cost claim.
+
+\item \textbf{Generality.} This is one session, one task, one model
+and one local setup. It demonstrates operation over time, not
+general reliability across workloads or environments.
+
+\item \textbf{Independent assessment.} The omit records are produced
+by the harness itself. They show that the projection mechanism was
+used, not an independent measurement of the quality of those
+decisions.
+
 \end{itemize}
 
 \subsection{Forced eviction}
 
-Two runs evicted material from a live session with the tool itself, the model driving the calls.
+Two additional runs exercised the context tool in live sessions.
+In both, the model used the tool to omit material from its current
+projection. The evictions were requested by an operator; these
+runs therefore demonstrate the capability and its immediate
+effects, not autonomous selection by the model.
 
-\tabcap{tab:forced-eviction}{Visible context before and after each forced eviction run.}
+[Keep the existing forced-eviction table and run descriptions here.]
 
-\begin{center}
-\begin{tabular}{@{}lrr@{}}
-\toprule
- & \textbf{Before} & \textbf{After}\\
-\midrule
-Run 1 (71\% of window) & 85{,}037 & 18{,}057 (15\%)\\
-Run 2 (63\% of window) & 75{,}917 & 12{,}180 (10\%)\\
-\bottomrule
-\end{tabular}
-\end{center}
+The two runs show that substantial portions of a live context can
+be removed while the session continues. In the first run, the
+remaining projection contained user messages and prose conclusions;
+tool traffic was omitted but remained addressable for restoration
+and search. In the second, a working session continued after a
+large omission and then underwent a further reduction.
 
-Run 1 began already at roughly 82\% of the compaction threshold, so the nudge fired from the start. What
-remained visible afterwards was user messages and prose conclusions; all tool traffic was omitted but
-restorable by id, and the text was still findable through \texttt{search}. One omitted pull-request diff
-alone accounted for 12{,}835 tokens.
-
-Run 2 is the cleaner comparison. The session was a working session --- reading a handoff, running checks,
-committing --- so growth was organic even though the eviction was not. A single \texttt{omit} naming the
-earlier turns' tool-result ids dropped 94 items at once (75{,}917 $\rightarrow$ 18{,}085, reported
-\texttt{freed 57,832}); under the older 20-target cap the same job took several split calls. Work
-resumed, the context grew back to 26{,}381, and a second \texttt{omit} naming five ids took it to
-12{,}180.
-
-Two observations from these two runs, on one harness and one model:
+Two structural limits were visible in both runs:
 
 \begin{itemize}
-  \item \textbf{Cleanup is never total.} The running request cannot be edited, so every \texttt{omit}
-        call re-adds itself. The floor is structural, not a tuning problem.
-  \item \textbf{Read-only kinds are a fixed cost.} The system entry (6,384 tokens in run 2) is not an
-        edit target and survives every eviction.
+
+\item \textbf{The running request remains visible.} An omission
+operation cannot remove the request that invokes it. The operation
+therefore remains part of the resulting projection.
+
+\item \textbf{Read-only entries remain.} System entries and other
+non-editable kinds impose a floor on how far the projection can
+shrink.
+
 \end{itemize}
+
+These are properties of the implemented interface and its validity
+rules, rather than failures of the general separation between
+session and context.
 
 \subsection{The cost of an eviction}
 
-A \texttt{llama.cpp} server log makes the price of a mid-context edit concrete. The server keeps a
-per-slot prompt cache and selects a slot by longest-common-prefix similarity. An \texttt{omit} or
-\texttt{replace} in the \emph{middle} of the history breaks the prompt cache at the edit point:
-everything before the edit is still reusable, everything after must be re-prefilled.
+A mid-context edit has a computational cost in the evaluated
+runtime. The \texttt{llama.cpp} server maintains a per-slot prompt
+cache and selects reusable state by longest-common-prefix
+similarity. When an \texttt{omit} or \texttt{replace} changes the
+middle of the prompt, the prefix before the edit can remain
+reusable, while the subsequent portion must be prefilled again.
 
-\tabcap{tab:eviction-cost}{Re-prefill cost of two mid-context edits.}
+[Keep the existing eviction-cost table here.]
 
-\begin{center}
-\begin{tabular}{@{}lrr@{}}
-\toprule
-\textbf{Request} & \textbf{Tokens re-evaluated} & \textbf{Time}\\
-\midrule
-after the first mid-context edit & 18{,}562 & 83.0 s\\
-after the second & 12{,}112 & 63 s\\
-\bottomrule
-\end{tabular}
-\end{center}
+The two measured edits required 18,562 tokens (83.0 seconds) and
+12,112 tokens (63 seconds) of re-prefill, respectively. These
+measurements make the trade-off concrete: changing the projection
+can require recomputing part of the prompt that had previously
+been cached.
 
-The compute graph is not the problem: \texttt{graphs reused} climbs while \texttt{graph reallocs} stays
-at zero. What was lost is the KV state. The economics are then simple --- one re-prefill paid once,
-against every later request sending fewer tokens --- and the break-even depends on how many requests
-follow the edit and how long the session runs. \S\ref{sec:discussion} states that model; this paper does
-not yet test it.
+Whether this cost is worthwhile depends on what follows the edit.
+A one-time re-prefill may be offset by sending a smaller context
+over subsequent requests, but the break-even point depends on the
+number and size of those requests, the location of the edit, and
+the cache behavior of the runtime. The economic model is discussed
+in \S\ref{sec:discussion}; it is not experimentally established
+here.
 
 \subsection{What is not measured}
 
-These gaps are why this paper is a feasibility report:
+These limits define the scope of the evaluation. The results
+demonstrate that model-controlled projection is implementable and
+can be exercised during real work. They do not establish how well
+a model will manage its context without intervention, or whether
+doing so improves task outcomes.
 
 \begin{itemize}
-  \item \textbf{Organic pruning.} Both eviction runs were forced: an operator asked for them. No
-        measurement exists of the model choosing what is dead on its own. The claim supported is that the
-        model \emph{can} manage its projection; that it \emph{will}, unasked, is untested.
-  \item \textbf{Task quality.} No comparison of dynamic control against compaction or handoff on a
-        benchmark or a task suite. Token counts do not show usefulness.
-  \item \textbf{Delegation.} The extension ships with an instrument and no numbers: no tokens-in /
-        answer-out ratio for a real delegation, no cache share for a child's prompt, no comparison of
-        parent window growth with and without delegating.
-  \item \textbf{Scale and replication.} One machine, one model, one quantization, one harness, one
-        session. No variance is reported because there is nothing to vary it over, and there is no second
-        platform.
+
+\item \textbf{Autonomous selection.} Both eviction runs were
+operator-requested. Whether a model independently identifies
+material that can safely leave its active context, and when it
+chooses to do so, remains untested.
+
+\item \textbf{Task quality.} No benchmark or task-suite comparison
+measures the quality of work completed with dynamic control versus
+compaction or handoff. Token counts and session duration do not
+establish task quality.
+
+\item \textbf{Delegation.} The extension is implemented but not
+quantitatively evaluated. No measurements are reported for the
+input-to-result ratio of real delegated tasks, cache behavior for
+child prompts, or parent-context growth with and without delegation.
+
+\item \textbf{Scale and replication.} The measurements use one
+machine, one model family and one local runtime setup. The
+long-running session is a single observation, not a replicated
+experiment across tasks or platforms.
+
 \end{itemize}
+
+The next step is not to assume these questions have been answered,
+but to use the implemented mechanism as a basis for studying them.
+

@@ -1,54 +1,170 @@
-% 08-discussion.tex — cost model, limitations, and the experiments that would settle it.
+% 08-discussion.tex — cost model, limitations, and the questions opened by the implementation.
 
 \section{Discussion}\label{sec:discussion}
 
+The implementation demonstrates that session history and request
+context can be managed independently. A model can work within a
+bounded context while the session retains a much larger history,
+and can change which parts of that history are visible without
+rewriting the original interactions.
+
+This is a capability demonstration, not a claim that one context
+management strategy is universally better than another. The
+measurements establish that the mechanism works in a real
+development workflow and expose some of its operational costs.
+They also leave open questions about how models use the capability,
+how it affects task outcomes, and how it should interact with
+other techniques. The following discussion separates the cost
+model from the limitations of the implementation and the
+experiments that could build on it.
+
 \subsection{A cost model, stated as a framework}
 
-An eviction costs something now and saves something later. Let an edit at position $p$ in a history of
-$N$ tokens break the prompt cache at $p$. The next request re-prefills $N - p$ tokens; every later
-request sends the projected size instead of the original. With prefill throughput $r$ tokens per second
-and $k$ requests following the edit, the trade is
+An eviction has an immediate cost and may produce savings on
+subsequent requests. Consider an edit at position $p$ in a prompt
+of $N$ tokens. Under the longest-common-prefix cache behavior
+of the evaluated runtime, changing the prompt at $p$ requires
+re-prefilling the suffix of length $N-p$. If the edit reduces
+the projected prompt by $\Delta$ tokens, subsequent requests
+can avoid processing those tokens, assuming they would otherwise
+have remained in the prompt.
+
+With prefill throughput $r$ tokens per second and $k$ subsequent
+requests, a simplified trade-off is:
 
 \[
-\underbrace{\frac{N-p}{r}}_{\text{paid once}}
+\underbrace{\frac{N-p}{r}}_{\text{one-time re-prefill}}
 \quad\text{against}\quad
-\underbrace{k \cdot \frac{(N-p) - (N-p')}{r}}_{\text{saved per request}},
+\underbrace{k \cdot \frac{\Delta}{r}}_{\text{potential savings}}
 \]
 
-where $p'$ is the new edit point after the eviction. The model is a framework for deciding when
-eviction pays, not a measured cost equation: $k$ is the unknown, and it depends on how much work follows
-the edit. On the measured hardware, one edit cost 83 seconds against a session that ran for hours --- so
-the answer there is obvious. On a hosted provider the same arithmetic involves cache-write pricing, and
-the sign of the trade can flip --- an experiment worth running, and one this paper does not run.
+The corresponding break-even point is approximately
+$k > (N-p)/\Delta$. This is a framework for reasoning about
+when an edit may pay off, not a general measured cost equation.
+It assumes a stable prefill rate and that the removed tokens
+would otherwise have been processed on each subsequent request.
+Actual cache behavior, request sizes, and the number of requests
+following an edit all affect the result.
+
+On the measured hardware, one edit required 83 seconds of
+re-prefill. Against a session that continued for hours, this
+illustrates why a one-time cost can be acceptable when the
+resulting projection remains smaller over many subsequent
+requests. Hosted providers introduce a different calculation,
+including cache-write and cache-read pricing. The balance may
+change, and this paper does not measure that setting.
 
 \subsection{Limitations}
 
-The measurement gaps are listed in \S\ref{sec:evaluation}; what follows is about the design and what its
-numbers mean.
+The measurements and their scope are detailed in
+\S\ref{sec:evaluation}. Several limitations concern the current
+implementation and evaluation rather than the underlying
+separation between session and context.
 
 \begin{itemize}
-  \item \textbf{Estimator drift.} The tool's \texttt{freed} figures come from its own token estimator.
-        Provider-corrected counts are the trustworthy ones; the two disagree.
-  \item \textbf{Search scope.} Material outside the editable kinds is unreachable once omitted elsewhere;
-        what \texttt{search} covers is stated in \S\ref{sec:implementation}.
-  \item \textbf{Uncapped returns.} A delegated answer re-enters the parent uncapped; no cap exists on
-        the return text.
-  \item \textbf{Self-implementation.} The harness, the tool, and the measurements are the same
-        author's. The numbers are real; the interpretation is not independent.
+
+\item \textbf{Token estimation.} The tool's \texttt{freed}
+figures come from its own estimator and can differ from provider
+counts. Provider-reported prompt usage is the more reliable
+measurement of actual request size. A more closely calibrated
+estimator would improve the feedback available to the model.
+
+\item \textbf{Search scope.} The current \texttt{search} action
+covers only editable entry kinds. Some retained material,
+including tool-call arguments and compaction summaries, is
+therefore not searchable through this interface. This is a
+limitation of the implemented search surface, not a requirement
+of projection-based context management.
+
+\item \textbf{Delegated return size.} A delegated answer re-enters
+the parent context without an enforced size limit. The child
+trajectory is isolated, but an unexpectedly long result can
+still increase the parent's context. Bounding or structuring
+the return is a natural extension.
+
+\item \textbf{Implementation and evaluation independence.}
+The harness, context tool, and measurements were produced by
+the same author. The logs provide concrete operational evidence,
+but the interpretation has not been independently replicated.
+The results should be read as an implementation report rather
+than an independent comparative evaluation.
+
 \end{itemize}
 
-\subsection{What would change the conclusion}
+Other boundaries are imposed deliberately by the current design:
+read-only entries, operation limits, and provider-validity rules.
+They make the tool safer to use, but also determine how much of
+the projection the model can change. Different harnesses may
+choose different boundaries.
 
-Three experiments, in the order that buys the most:
+\subsection{What the implementation makes possible}
+
+The implementation opens questions that are difficult to study
+when session history and request context are treated as the same
+thing.
+
+\begin{itemize}
+
+\item \textbf{Model-directed working-set management.}
+Can a model decide when to omit material without an operator
+instruction? What signals help it recognize that the current
+projection is becoming less useful? The nudge introduced in
+\S\ref{sec:design} is one possible interface, but its effect
+has not yet been measured.
+
+\item \textbf{Retention and relevance.}
+How should a model distinguish information that is no longer
+needed from information that may become useful later? When
+should it preserve an entry in the projection, replace it with
+a shorter representation, or omit it and rely on retrieval?
+The ability to restore material makes these choices less
+irreversible, but does not make them cost-free.
+
+\item \textbf{Task outcomes and alternative techniques.}
+How does model-controlled projection affect task success,
+continuity, and total inference cost compared with compaction
+or handoff? A reproducible task suite could compare the
+approaches while allowing them to coexist in a larger system.
+
+\item \textbf{Composition with other mechanisms.}
+How should projection management interact with retrieval,
+summarization, and delegation? These techniques address
+different parts of context management and need not be mutually
+exclusive. Their combination may provide capabilities that
+none offers alone.
+
+\end{itemize}
+
+Three experiments provide a practical starting point, in order
+of priority:
 
 \begin{enumerate}
-  \item \textbf{Organic pruning.} Let a long session run with the nudge enabled and no operator
-        instruction. Does the model evict, when, and what does it keep? This tests the trigger design in
-        \S\ref{sec:design}, which is currently argued rather than observed.
-  \item \textbf{Eviction versus compaction on tasks.} A reproducible task suite, run three ways ---
-        compaction, handoff, dynamic control --- measuring task success and total tokens. This is the
-        comparison the paper currently lacks.
-  \item \textbf{Delegation cost.} Tokens in versus answer out per delegation, the share of a child's
-        prompt served from cache, and parent window growth with and without delegating. The instrument
-        already exists; only the runs are missing.
+
+\item \textbf{Organic pruning.} Let a long session run with the
+nudge enabled and no operator instruction. Record whether the
+model edits its projection, when it acts, what it omits, and
+whether it later restores material. This tests the trigger and
+the model's ability to manage its working set without direct
+intervention.
+
+\item \textbf{Projection management versus compaction and
+handoff.} Run a reproducible task suite under the three
+approaches, measuring task success, total input and output
+tokens, latency, and context size over time. This would establish
+how the different capabilities affect actual work rather than
+only token counts.
+
+\item \textbf{Delegation cost.} Measure tokens sent to child
+sessions versus the size of their returned answers, the share
+of child prompts served from cache, and parent-context growth
+with and without delegation. The instrumentation exists; the
+quantitative runs remain to be done.
+
 \end{enumerate}
+
+These experiments are not prerequisites for demonstrating the
+architecture. They are opportunities created by having a working
+implementation. The contribution of this paper is to make
+model-controlled, reversible context projection concrete enough
+to use, inspect, and investigate.
+

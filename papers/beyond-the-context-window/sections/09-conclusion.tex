@@ -1,33 +1,89 @@
-% 09-conclusion.tex — open topics: what an owned projection makes possible.
+% 09-conclusion.tex — conclusion and open possibilities.
 
 \section{Outlook}\label{sec:outlook}
 
-The experiments \S\ref{sec:discussion} lists decide whether the design pays. The three topics below ask a
-different question: what the mechanism makes possible that this paper does not attempt.
+This paper has presented an implementation of model-controlled
+context projection: the session retains the accumulated history
+of work, while the context of each request is a view that the model
+can inspect and modify. The implementation demonstrates that this
+separation can support real work over a session whose accumulated
+input exceeds the model's context window. It also exposes the
+operational costs and engineering constraints of changing that
+view.
 
-\paragraph{The model manages its own context.} The six actions of \S\ref{sec:implementation} are addressed
-to the model, and the model can search the session it is part of. That is a control loop, not a cleanup
-step: measure, decide what the next computation needs, evict, and retrieve from what was dropped when
-the judgement was wrong. The forced runs in \S\ref{sec:evaluation} turn one handle of that loop --- omit,
-then find the dropped text again --- under an operator's instruction. Two preconditions are known and
-unmet, both in what \texttt{search} covers (\S\ref{sec:implementation}). Retrieval here is also not retrieval
-over a corpus --- the material was already in the session, and the question is when the model needs it back.
+The contribution is a new capability, not a claim that one context
+management strategy replaces the others. Compaction, retrieval,
+and task handoff remain useful. The question opened by this work
+is what becomes possible when a model can manage the visibility
+of its own session history.
 
-\paragraph{Transform instead of remove.} \texttt{omit} drops entries; \texttt{replace} substitutes
-shorter text for one. The unsaid step is to substitute a \emph{transform} of an entry --- compressed,
-compacted, sliced to the part the work needs --- in place of dropping it. The cost shape is unchanged:
-the prompt cache still breaks at the edit point and the next request re-prefills from there. What differs is what
-follows, because a transform leaves a smaller entry behind and every later request sends less. It
-stays reversible, because the original is still in the log and \texttt{restore} returns it. This is
-progressive disclosure (\S\ref{sec:background}) made concrete: the entry's id is the pointer, and the
-content arrives as a transform when the work reaches the point that needs it.
+Three directions illustrate that possibility.
 
-\paragraph{Training for it.} Each of the two topics above asks for a behaviour no shipped model is tuned for.
-Whether the model would ask for its own size unprompted is unmeasured (\S\ref{sec:evaluation}); the nudge is
-prompting, and prompting is what a model does when it has not been trained to do otherwise. The
-implication is additional training: a model that reads the totals line, answers the nudge with a list
-and an \texttt{omit} instead of prose, and reaches for \texttt{search} after an eviction it regrets. The
-session log already records every call and its arguments --- the trace such training would read.
+\paragraph{The model manages its own context.}
+The six actions of \S\ref{sec:implementation} are exposed to the
+model, which can inspect and search the session it is working in.
+Together they provide the basis for a control loop: measure the
+current projection, decide what the next computation needs, omit
+material that is no longer useful, and retrieve it again if that
+decision proves wrong.
 
-The session is append-only and costs storage; the window is what a request pays for. What a model does
-with a window it owns is the open part.
+The forced runs in \S\ref{sec:evaluation} exercise part of this
+loop --- omitting material and finding it again --- under an
+operator's instruction. Autonomous management remains untested.
+The model has the necessary operations, but the evaluation does
+not establish that it will decide when to use them or make good
+selection decisions without intervention.
+
+There is also a distinction between retrieving from a session and
+retrieving from an external corpus. In this case, the information
+was already part of the model's work. The question is not where
+to find new knowledge, but when previously encountered material
+needs to become visible again. Extending search to all relevant
+session entry types is one practical step toward studying this
+behavior.
+
+\paragraph{Transform instead of remove.}
+The current interface can omit entries or replace one with shorter
+text. A natural extension is to substitute a \emph{transform} of
+an entry: a compressed version, a compacted representation, or
+only the portion relevant to the current task.
+
+This would give the model more choices than keeping or omitting
+an entry. It could preserve a useful representation in the
+projection while leaving the original interaction in the session
+log. The original could still be restored when needed.
+
+This is progressive disclosure (\S\ref{sec:background}) made
+more flexible: an entry's id acts as a pointer to retained
+material, while a smaller representation can remain visible until
+the full content is needed. The cost of an edit still depends on
+its position in the cached prompt, but subsequent requests would
+carry the smaller representation rather than the original entry.
+The trade-off between transformation cost, context savings, and
+the risk of losing useful detail remains to be measured.
+
+\paragraph{Training for it.}
+The previous directions raise a further question: should models
+be trained to manage their own context as a normal part of
+working?
+
+In the current implementation, the harness provides measurements
+and a nudge, but the model is not known to have been trained
+specifically for this behavior. Whether it would inspect its
+context, select material to omit, and retrieve it again when
+needed without prompting is unknown.
+
+The session log records context-tool calls and their arguments.
+These traces could provide a starting point for studying the
+behavior and constructing training examples. A model trained for
+this capability might learn to use context measurements as part
+of its reasoning process, to choose between omission and
+transformation, and to retrieve material when a previous decision
+needs to be revisited. Whether such training improves reliability
+and task outcomes is an open research question.
+
+The session is the accumulated history of work; the context is
+what a particular request sees. Separating them gives the model
+a new degree of control over its working set. This implementation
+is an initial demonstration of that capability. What models will
+learn to do with it remains open.

@@ -2,43 +2,55 @@
 
 \section{Provenance}\label{sec:provenance}
 
-This paper was written using the implementation it describes: the same harness~\cite{earendil2026}, the
-actions of \S\ref{sec:implementation}, under the one-sequence setup \S\ref{sec:evaluation} measures. The tally the
-harness kept while the text was being written --- on the pi fork and branch
-\texttt{me/context-call-return-tool}~\cite{pifork2026} this session ran on --- quoted as it prints:
+This paper was written using the implementation it describes: the same
+harness~\cite{earendil2026}, the actions of \S\ref{sec:implementation}, and
+the one-sequence setup measured in \S\ref{sec:evaluation}. The harness
+maintained the following tally while the paper was being written, on the
+pi fork and branch \texttt{me/context-call-return-tool}~\cite{pifork2026}:
 
 \begin{center}
 \begin{minipage}{0.94\linewidth}
 \ttfamily\small
 ~/dev/ideas/pi/pi (me/context-call-return-tool)\\[2pt]
-$\uparrow$196k $\downarrow$122k R6.2M CH99.9\% 34.9\%/120k (auto)\quad
+$\uparrow$196k $\downarrow$122k R6.2M CH99.9\% 34.9\%/120k (auto)\\
 Qwen4-35B-A3B-ISTA-IQ3\_XXS\_WRITE $\bullet$ high\\[2pt]
 delegations 24 $\bullet$ $\uparrow$782k $\downarrow$557k $\bullet$ 12M cache
 \end{minipage}
 \end{center}
 
-Two readings are worth stating and no others. The model string is the session-log alias, tied to the
-served weights as \S\ref{sec:evaluation} explains. The delegation line is the count this paper's own
-argument depends on: twenty-four calls returned answers rather than trajectories, which is the property
-\S\ref{sec:implementation} claims and \S\ref{sec:outlook} leaves unmeasured. A paper about not fitting a
-session into a window was written inside one.
+Two details are particularly relevant. The model string is the session-log
+alias; its relationship to the served weights is described in
+\S\ref{sec:evaluation}. The delegation count records twenty-four calls that
+returned answers rather than their execution trajectories. This is an
+instance of the result-passing behavior described in
+\S\ref{sec:implementation}, not a measurement of delegation cost or quality.
+The paper itself was therefore developed within a session whose accumulated
+work extended beyond what any one request needed to include.
 
-One episode from that session. Asked to shrink its own context, the agent first listed 405 items with their
-identifiers and token costs, then named 109 of them --- completed tool results and the turns that produced
-them --- for removal in a single call. The window went from 60,618 to 18,882 tokens, freeing 41,736, and
-occupancy fell from 43.9\% to 18.1\% of 120k. The cache hit rate stayed at 99.4\% through the eviction,
-because it happened at the tail: nothing already computed in the prefix was invalidated. Two qualifications.
-The pruning was requested by the operator, not initiated by the model --- the model chose which items to drop
-and issued the call. And one session with no baseline is an illustration, not a measurement.
+One episode from that session illustrates the context-management mechanism.
+At the operator's request, the agent inspected 405 items, including their
+identifiers and token costs. It selected 109 items---completed tool results
+and the turns that produced them---for removal in a single call. The reported
+context size fell from 60,618 to 18,882 tokens, freeing 41,736 tokens. The
+cache hit rate remained at 99.4\% through the eviction because the removed
+material was at the tail of the context: the already-computed prefix was not
+invalidated.
 
-% Non-floating on purpose: these are artifacts quoted in place, and a float would drift past the
-% bibliography. Nothing references them by number.
+The distinction in agency matters. The operator requested the pruning; the
+model chose which items to remove and issued the call. This is one episode in
+one session, without a baseline. It illustrates that the mechanism can be
+used in practice, but does not establish how reliably a model would initiate
+such management on its own or how it compares with other approaches.
+
+% Non-floating on purpose: these are artifacts quoted in place, and a float
+% would drift past the bibliography. Nothing references them by number.
+
 \begin{center}
 \includegraphics[width=0.84\linewidth]{figures/context-request.png}\\[3pt]
-{\small\itshape The session asked to shrink its own context: 43.9\% of a 120k window occupied.}
+{\small\itshape Context before the eviction request: 60,618 tokens.}
 \end{center}
 
 \begin{center}
 \includegraphics[width=0.86\linewidth]{figures/context-result.png}\\[3pt]
-{\small\itshape After the eviction call: 18,882 tokens left, 18.1\% of the window occupied.}
+{\small\itshape Context after the eviction call: 18,882 tokens.}
 \end{center}
