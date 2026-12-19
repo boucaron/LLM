@@ -4,72 +4,130 @@
 
 \subsection{Immutable history, materialized view}
 
-The session is an event log. Every entry --- user message, assistant message, tool call, tool result,
-system entry --- is appended once and never rewritten. The context is a \emph{materialized view} over
-that log: for each request, the harness walks the log and projects it, dropping entries the projection
-rules exclude and substituting replacements for edited ones.
+The session is an event log. Every entry --- user message, assistant
+message, tool call, tool result, system entry --- is appended to the
+log and never rewritten. The context is a \emph{materialized view}
+over that log: for each request, the harness walks the history and
+constructs the projection, excluding entries that are no longer
+visible and applying any replacements.
 
-This is the load-bearing decision. Eviction is not a mutation of history but an \emph{edit} on history:
-an append-only record saying ``entry $i$ is no longer visible''. The view is recomputed from the log on
-every request, so the projection is always consistent with the log, and an eviction is undone by
-appending the opposite edit rather than by repairing damage.
+This is the central design decision. Eviction does not mutate or
+delete history; it appends an edit to the log stating that entry
+$i$ is no longer visible. The projection is recomputed from the
+history for each request. To restore an entry, the model appends
+the opposite edit. No original interaction needs to be reconstructed
+or rewritten.
+
+The result is a separation between two operations: preserving what
+happened and deciding what the model sees now.
 
 \subsection{Addressability}
 
-The model must be able to name what it removes. Two designs were considered:
+For the model to manage its projection, it must be able to identify
+the material it wants to remove. Two designs were considered:
 
 \begin{itemize}
-  \item \textbf{Marker scopes.} The model opens a scope, works, then deletes everything since. It spares
-        the model from naming ids, but it depends on the model calling \emph{before} the work it wants to
-        discard. Nothing makes an LLM do that reliably, and a model that forgets leaks the whole session
-        into context --- the exact failure the mechanism exists to prevent.
-  \item \textbf{Explicit ids.} The model lists entries with ids, kinds, token counts, and a short
-        preview, then names the ids to remove. One round trip, checkable, and the model sees the cost of
-        each item before choosing.
+
+\item \textbf{Marker scopes.} The model opens a scope, performs some
+work, and later deletes everything since that marker. This avoids
+the need to name individual entries, but requires the model to
+anticipate what it will want to discard and mark it beforehand.
+If it forgets, the material remains in the context --- the very
+growth the mechanism is intended to manage.
+
+\item \textbf{Explicit ids.} The model lists entries with ids, kinds,
+token counts, and short previews, then names the ids it wants to
+remove. The operation is explicit and inspectable, and the model
+can see the approximate cost of each entry before deciding.
+
 \end{itemize}
 
-We take ids. The ergonomic argument for markers is real but rests on an unenforced behaviour; the id
-argument rests only on the model being able to read a list.
+We chose explicit ids. Marker scopes offer a simpler interaction,
+but depend on the model adopting a convention before doing the work.
+Explicit ids require only that the model inspect a list and select
+entries. They also make each edit easier to check and reason about.
 
 \subsection{Validity rules}
 
-Three rules keep the projection provider-valid. They are the part of the design that cost the most
-effort, and none of them is visible from the primitive list.
+Editing a conversation projection is not equivalent to deleting
+arbitrary text. Tool interactions have structural dependencies,
+and the resulting request must remain valid for the provider.
+Three rules enforce this:
 
 \begin{enumerate}
-  \item \textbf{Attempt groups.} Removing a tool result also removes the assistant message that issued
-        it, and vice versa. A result without its call is a malformed request; a call without its result
-        is the same defect in the other direction. Restoring expands the same way, so bringing a result
-        back brings its attempt.
-  \item \textbf{No orphaned calls.} Replacing an assistant message whose tool calls still have results
-        is refused, with the message ``omit that attempt instead''.
-  \item \textbf{The running request is frozen.} The request currently being built cannot be edited, so
-        cleanup is never total: every \texttt{omit} call re-adds itself. The model states this rather than
-        pretending the context is empty.
+
+\item \textbf{Attempt groups.} A tool result and the assistant
+message that issued the corresponding call are treated as a unit.
+Removing either removes both. A result without its call, or a call
+without its result, would produce a malformed request. Restoring
+either restores the complete attempt.
+
+\item \textbf{No orphaned calls.} Replacing an assistant message
+while its tool calls still have results is refused, with the
+message ``omit that attempt instead''. This prevents a replacement
+from leaving behind tool results that no longer have a corresponding
+call.
+
+\item \textbf{The running request is frozen.} The request currently
+being assembled cannot be edited. Consequently, cleanup cannot
+remove everything: an \texttt{omit} operation necessarily remains
+visible in the request that invokes it. The model is told about
+this constraint rather than being presented with the fiction of
+an empty context.
+
 \end{enumerate}
 
-Caps bound every call, so that no single call can rewrite the whole context.
+Operation caps provide an additional safeguard: no single call
+can rewrite the entire projection.
+
+These rules are implementation details with an important role.
+They make model-directed editing compatible with the structural
+requirements of real tool-using conversations.
 
 \subsection{When to evict}
 
-Eviction is not a cleanup step at the end. A long session accumulates material that stops being relevant
-long before it becomes errors --- explorations across many cases, dead ends, information already
-absorbed. Removing it progressively keeps the context small continuously, so compaction never fires.
+Eviction is not treated as a cleanup operation performed only
+when the context is nearly full. A long session accumulates material
+that can become irrelevant well before it causes an error:
+explorations of other cases, abandoned approaches, and information
+already incorporated into later decisions. Removing such material
+progressively keeps the active context focused while preserving
+the underlying history.
 
-A model does not notice growth on its own. In the harness studied here the system prompt mentions no
-token counts, no window size, and no compaction; the usage figure is rendered to the \emph{user} in the
-terminal footer, and the listing tool printed a token count per item with no total. The model's only
-route to its own size was summing per-item numbers out of a list it had to pay for.
+However, providing a model with the ability to manage its context
+does not mean it will know when to use that ability. The harness
+studied here did not mention token counts, window size, or
+compaction in the system prompt. The usage figure was displayed
+to the user in the terminal footer, while the listing tool exposed
+a token count for each item but no aggregate total. The model could
+estimate its context usage by summing those values, but had to
+incur the cost of inspecting and processing the list to do so.
 
-Two additions close that gap, and neither is a new primitive:
+Two small additions address this gap without introducing new
+management primitives:
 
 \begin{itemize}
-  \item a total line on the listing output --- \texttt{Context: 18,057 of 120,064 tokens (15\%)};
-  \item a nudge that fires at a fraction of the compaction threshold rather than a fixed percentage of
-        the window. A fixed percentage is the wrong shape for a small-window model: 45\% of a 200k window
-        is comfortable, 45\% of an 8k window is already tight. Keyed to the threshold the harness already
-        computes, the rule adapts to the window for free. The shipped default is 0.75.
+
+\item A total line in the listing output:
+\texttt{Context: 18,057 of 120,064 tokens (15\%)}.
+
+\item A nudge triggered at a fraction of the harness's compaction
+threshold, rather than at a fixed percentage of the model's
+context window. A fixed percentage does not represent the same
+level of pressure across models with different window sizes:
+45\% of a 200k window may be comfortable, while 45\% of an 8k
+window may already be restrictive. Tying the nudge to the
+threshold already computed by the harness adapts it to the
+available context. The shipped default is 0.75.
+
 \end{itemize}
 
-The nudge is the trigger; the number is the payload. A number the model \emph{can} ask for does not make
-it ask --- whether the model manages its projection unprompted is untested (\S\ref{sec:evaluation}).
+The nudge provides the trigger; the usage figure provides the
+information needed to act. Both matter: a model may have the
+ability to inspect and edit its projection without spontaneously
+choosing to do so.
+
+Whether the model manages its projection unprompted, and how
+effectively it responds to the nudge, remain empirical questions.
+The evaluation in \S\ref{sec:evaluation} examines the behavior
+in the implemented setup.

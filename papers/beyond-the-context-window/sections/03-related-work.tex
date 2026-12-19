@@ -1,52 +1,91 @@
-% 03-related-work.tex — positioning against prior systems. Every entry verified 2026-12-17.
+% 03-related-work.tex — positioning against prior systems.
 
 \section{Related work}\label{sec:related}
 
-\paragraph{Agent memory and operating-system framing.} MemGPT~\cite{packer2023memgpt} and successor
-Letta~\cite{letta2026} give an LLM a paged memory hierarchy: core memory blocks in context,
-external storage outside it, with the model moving material between the two. Evicted material there
-stays retrievable from archival storage, and Letta's agents carry memory across sessions; this paper
-has no archival tier and no persistence across sessions --- dropped material comes back through search
-over the session log itself. They come closest, and the difference here is deliberate. There are no
-memory blocks and no side storage: the session file \emph{is} the memory. An eviction is undone by
-appending the opposite edit rather than by copying material back out of a tier, and the model edits its
-own projection (\S\ref{sec:background}) instead of transcribing material between tiers.
+\paragraph{Agent memory and operating-system framing.}
+MemGPT~\cite{packer2023memgpt} and its successor Letta~\cite{letta2026}
+give an LLM control over a memory hierarchy: core memory blocks are
+included in context, while additional material is held in external
+storage and can be moved into or out of the active context. Letta also
+supports memory across sessions. The approach in this paper makes a
+different architectural choice. It introduces no separate archival
+tier: the session file is the retained record, and the model edits the
+projection of that record presented in each request. Material removed
+from the projection can be found again through search over the session
+history. Restoring it means appending an edit to the projection, rather
+than transferring it back from a separate storage tier. The distinction
+is not about which memory hierarchy is better, but about where the
+boundary between retained history and visible context is managed.
 
-\paragraph{Inference-level context management.} Two lines of work manage context without asking the
-model. Extension raises the bound: YaRN stretches a base model's window past its trained
-length~\cite{peng2024yarn}, and Gemini 1.5 is built for million-token contexts and reports
-near-perfect retrieval at that scale~\cite{gemini2024}. Inference-side management bounds the cache
-instead: StreamingLLM keeps the KV of the initial ``attention sink'' tokens plus a sliding recent
-window, so a finite-window model streams through long inputs~\cite{xiao2024streamingllm}; H2O evicts
-the KV of tokens that are not heavy hitters by attention score~\cite{zhang2023h2o};
-Infini-attention folds older material into a fixed-size compressive
-memory~\cite{munkhdalai2024infini}. None of these three gives the model a handle: the choice is made
-by position or by attention score, not by the model's judgement of what the work needs; nothing is
-addressable by the model, and nothing dropped can be asked back. The delta is therefore not a smaller
-context but an addressable, reversible projection that the model drives (\S\ref{sec:design}).
+\paragraph{Inference-level context management.}
+Some approaches increase the amount of input a model can process.
+YaRN extends a model's usable context length beyond its original
+training length~\cite{peng2024yarn}, while Gemini 1.5 was designed for
+million-token contexts and reports strong retrieval performance at
+that scale~\cite{gemini2024}. Other approaches manage the inference
+state within a bounded context. StreamingLLM retains the key-value
+states of initial ``attention sink'' tokens together with a sliding
+recent window~\cite{xiao2024streamingllm}; H2O evicts key-value states
+according to attention-based heavy-hitter scores~\cite{zhang2023h2o};
+and Infini-attention incorporates older information into a
+fixed-size compressive memory~\cite{munkhdalai2024infini}. These
+approaches address context length and inference-state management.
+The mechanism studied here operates at a different level: it gives
+the model an addressable way to select and restore material from its
+session history. The model can therefore shape the working set
+according to the needs of the task, rather than relying solely on
+position- or attention-based policies.
 
-\paragraph{Prompt compression.} A line of work compresses the prompt itself --- summarization,
-extraction, soft-token compression~\cite{jiang2023llmlingua, chevalier2023autocompressor}. Those reduce
-what a request costs; they do not give the model an addressable handle on its own history, and they do
-not make a removal reversible. Compaction in agent harnesses is the same family applied to a session.
+\paragraph{Prompt compression.}
+Another line of work reduces the size of the prompt itself through
+summarization, extraction, or soft-token compression
+~\cite{jiang2023llmlingua, chevalier2023autocompressor}. These
+techniques reduce the amount of information presented to a request.
+The approach in this paper instead separates the retained session
+history from the projection shown to the model. Compression transforms
+or condenses the representation; projection management determines
+which parts of the retained history are visible and allows the model
+to revise that selection. The two approaches address related costs
+and could be used together. Compaction in agent harnesses applies
+similar compression ideas to accumulated session history.
 
-\paragraph{Retrieval over long history.} Retrieval-augmented generation~\cite{lewis2020rag} fetches
-external passages into context. The relevant comparison is internal: \texttt{search} here retrieves
-characters from the session's own history, including entries the model dropped, at the cost of a few
-hundred characters rather than a full re-read. The two are disjoint in purpose --- retrieval brings in
-material that was never present; search brings back material that was.
+\paragraph{Retrieval over long history.}
+Retrieval-augmented generation~\cite{lewis2020rag} brings selected
+material from a corpus into the model's context. The mechanism here
+uses retrieval within the session itself: \texttt{search} can find
+material in the session history, including entries no longer present
+in the current projection. The distinction is the source of the
+retrieved information. Conventional RAG commonly supplies material
+from an external corpus; session search makes previously recorded
+work available again. These mechanisms are complementary, and
+retrieval techniques could also be applied to session histories.
 
-\paragraph{Position and long-context effects.} That models attend unevenly to long inputs~\cite{liu2023lost}
-is the empirical reason a smaller working set can be better rather than merely cheaper. This paper does
-not test that effect; it is the motivation for the design, not a claim made here.
+\paragraph{Position and long-context effects.}
+Evidence that models attend unevenly to information across long
+inputs~\cite{liu2023lost} motivates the working-set framing: including
+more history does not necessarily mean making more useful information
+available. A smaller, deliberately selected context may be both
+less expensive and easier for a model to use. This paper does not
+evaluate that attention effect directly; it motivates the design
+rather than constituting a result claimed here.
 
-\paragraph{Decomposition and delegation.} Multi-agent decomposition and sub-agent patterns are widespread
-in coding harnesses; OpenHands lists coordination between multiple agents among its platform
-capabilities~\cite{wang2024openhands}. What this work adds is not the pattern but the accounting: the child's trajectory
-never enters the parent's context, the parent keeps only the answer, and the cost of the delegation is
-measurable through the parent's own usage tally.
+\paragraph{Decomposition and delegation.}
+Multi-agent decomposition and sub-agent patterns are established
+approaches in coding harnesses. OpenHands, for example, lists
+coordination between multiple agents among its platform
+capabilities~\cite{wang2024openhands}. This paper does not introduce
+delegation as a new pattern. It makes one aspect of delegation
+explicit in the context model: a child's trajectory need not enter
+the parent's context, which can retain the child's answer instead.
+The implementation also makes the associated usage cost measurable
+through the parent's own usage tally.
 
-\paragraph{Prompt caching.} Provider-side prompt caching~\cite{anthropic2024caching} and the per-slot
-prompt cache of a local \texttt{llama.cpp} server~\cite{llamacpp2026} make context edits expensive rather
-than free. The benefit of eviction is paid for by a re-prefill at the edit point, and \S\ref{sec:evaluation}
-measures that price on local hardware.
+\paragraph{Prompt caching.}
+Provider-side prompt caching~\cite{anthropic2024caching} and the
+per-slot prompt cache of a local \texttt{llama.cpp} server
+~\cite{llamacpp2026} affect the cost of changing a request's context.
+Depending on where an edit occurs, cached prompt material may no
+longer be reusable and additional prefill work may be required.
+Context management therefore has a cost beyond the number of tokens
+eventually presented to the model. Section~\ref{sec:evaluation}
+measures this cost in the local setup used for the evaluation.
