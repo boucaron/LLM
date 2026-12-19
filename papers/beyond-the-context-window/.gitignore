@@ -9,6 +9,7 @@
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+# tectonic's intermediate output; the delivered PDF is tracked.
 main.pdf
 
 # Personal working notes; never committed.
