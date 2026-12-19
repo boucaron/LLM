@@ -1,63 +1,132 @@
-% 01-introduction.tex — problem statement, contributions, scope.
-
 \section{Introduction}
 
-A coding agent working on a non-trivial task accumulates more material than its context window can
-hold: instructions, files read, commands run, tests failed, hypotheses formed and abandoned,
-decisions taken and later revised. Three responses are common. \emph{Compaction} summarizes the
-history when the window fills. \emph{Task handoff} writes a checkpoint and starts a new session.
-\emph{External notes} move selected knowledge into files the model reads back later. All three treat
-the window as the bound on the session: when the context is full, the session must shrink, move, or
-be rewritten.
+A coding agent working on a non-trivial task accumulates more information
+than its context window can hold: instructions, files inspected, commands
+executed, tests failed, hypotheses formed and abandoned, and decisions
+taken and later revised. As the interaction grows, the agent must decide
+which information remains available to the model.
 
-This paper takes the opposite view. The session and the context are distinct. The
-\textbf{session} is the append-only history of the work; the \textbf{context} is the projection of
-that history that a single request sees. Nothing in an agent's design forces the two to be equal.
-Make the projection explicit --- addressable entries, edits recorded as events, the history never
-rewritten --- and the model can manage its own working set: measure it, evict what it judges dead,
-retrieve what it dropped, undo an eviction. This is \emph{model dynamic context control}.
+Common approaches address this problem through compaction, task handoff,
+or external notes. Compaction summarizes the interaction when the context
+window fills. Task handoff writes a checkpoint and starts a new session.
+External notes preserve selected information in files that the model can
+read later. These techniques are useful, but they share an underlying
+assumption: the available context is closely tied to the history of the
+session. Managing the context therefore often means compressing,
+transferring, or rewriting parts of the interaction history.
 
-The contribution is not a new memory system. It is a small, mechanical change to what a harness sends
-to the model, plus measurements of what that change costs.
+This paper explores a different architectural approach, based on a
+fundamental distinction between the \emph{session} and the \emph{context}.
+The session is the persistent, append-only history of the work. The
+context is the projection of that history made visible to the model for
+a particular request. There is no architectural requirement for the
+two to be identical.
+
+Once this distinction is made explicit, context management becomes an
+operation in its own right. Rather than relying exclusively on the
+harness to determine what information fits into the context window,
+the model can manage its own working set through a set of explicit
+operations: inspect its size, list available entries, omit information
+that is no longer needed, replace or reorganize content, search for
+previously omitted material, and restore it when necessary.
+
+We call this approach \emph{model dynamic context control}. The underlying
+session history remains intact; only its projection into the model's
+context changes. Consequently, information can leave the active context
+without being lost, and can be recovered when the task requires it.
+This separates information retention from information visibility and
+makes context management an explicit, reversible part of agent
+operation.
+
+The contribution of this paper is to demonstrate this architectural
+principle through a working implementation and to measure some of its
+practical costs. Rather than proposing a new memory algorithm, we
+introduce a model-facing context-management mechanism that can be
+integrated into an existing agent harness.
 
 \paragraph{Contributions.}
+
 \begin{enumerate}[label=\textbf{C\arabic*.}]
-  \item A separation of \emph{retention} from \emph{visibility}, implemented as an append-only
-        projection layer over an immutable session log (\S\ref{sec:design}). Eviction removes from the
-        projection only; every edit is reversible and branch-relative.
-  \item A model-facing tool surface --- \texttt{size}, \texttt{list}, \texttt{omit},
-        \texttt{replace}, \texttt{restore}, \texttt{search} --- shipped in the pi coding agent, a host
-        chosen because it already had the substrate: an append-only session log and a per-request
-        projection of it (\S\ref{sec:implementation}).
-  \item Measurements on local hardware (\S\ref{sec:evaluation}): a session fed input tokens far beyond
-        the window, held to a fraction of it; two forced eviction runs that cut the visible context well
-        below the window; and the cost of a mid-context eviction, read off a llama.cpp server log.
-  \item An explicit statement of what the measurements do not establish, and the cost model and
-        experiments that would (\S\ref{sec:discussion}).
+
+\item A separation of \emph{retention} from \emph{visibility}, implemented
+as an append-only projection layer over an immutable session log
+(\S\ref{sec:design}). Context modifications are recorded as events,
+remain reversible, and are relative to the active branch of the session.
+
+\item A model-facing tool interface --- \texttt{size}, \texttt{list},
+\texttt{omit}, \texttt{replace}, \texttt{restore}, and \texttt{search} ---
+implemented in the pi coding agent. The host provides an existing
+append-only session log and a per-request context projection, making it
+a suitable environment for demonstrating the mechanism
+(\S\ref{sec:implementation}).
+
+\item An empirical evaluation on local hardware
+(\S\ref{sec:evaluation}), demonstrating that a session can accumulate
+input tokens far beyond the model's context window while keeping the
+visible context bounded. We also evaluate forced eviction scenarios
+and measure the prefill cost of modifying the middle of a cached context
+using llama.cpp server logs.
+
+\item An explicit discussion of the scope and limitations of the
+measurements, including the distinction between architectural feasibility
+and task-level effectiveness, together with a proposed protocol for
+further evaluation (\S\ref{sec:discussion}).
+
 \end{enumerate}
 
-\paragraph{Scope.} We claim architectural feasibility: a session can grow far beyond the window while
-the visible context stays bounded, and the model can recover what it dropped. We do not claim that
-this is faster, cheaper, or better than compaction at a given task. No task-quality comparison exists
-in this work; \S\ref{sec:evaluation} lists the gap, and \S\ref{sec:discussion} gives the protocol that
-would produce one.
+\paragraph{Scope.}
 
-\paragraph{Why local models.} The design targets small, affordable models, where every token matters
-and the window is measured in tens of thousands rather than millions. That changes the question from
-\emph{how do I fit the history in?} to \emph{what is the smallest useful context for this
-computation?} The local setting also makes the cache cost observable: a llama.cpp server reports its
-own prefill timings, so the price of an eviction is a number, not an estimate.
+This work demonstrates the architectural feasibility of separating
+session retention from context visibility. A session can grow beyond
+the model's context window while the visible context remains bounded,
+and information removed from that context can subsequently be recovered.
 
-A larger window raises what every request pays, whether the work needs the material or not --- prefix
-caching~\cite{anthropic2024caching} lowers the price of a repeated prefix but not the window that
-prefix occupies, and an edit to the middle of the context still invalidates the cache from that point.
-\S\ref{sec:evaluation} measures both halves: a 99.9\% cache-read rate on a session fed tokens far beyond
-its window, and the re-prefill an edit to the middle forces. Eviction at the cache level buys room by
-losing material, with no way back. A projection answers the same pressure
-differently: the context stays small enough to afford, and what leaves it can be asked back.
+The purpose is not to establish that dynamic context control is faster,
+cheaper, or more effective than compaction for every task. Nor do we
+claim that it eliminates the need for existing context-management
+techniques. Rather, we demonstrate an additional mechanism that gives
+the model explicit control over the information available to it.
+Task-quality comparisons and broader evaluations of its practical
+benefits remain important directions for future work.
 
-\paragraph{Roadmap.} \S\ref{sec:background} fixes the terms; \S\ref{sec:related} and
-\S\ref{sec:approaches} position the design against prior systems and the three standard responses;
-\S\ref{sec:design} and \S\ref{sec:implementation} give the mechanism and its shipped surface;
-\S\ref{sec:evaluation} measures what it costs; \S\ref{sec:discussion} bounds what the numbers show;
-\S\ref{sec:outlook} asks what an owned projection makes possible.
+\paragraph{Why local models.}
+
+The design is particularly relevant to small and affordable models,
+where context windows are often more constrained and every input token
+matters. In this setting, the question is not simply how to fit as much
+history as possible into the context window, but how to provide the
+smallest useful working context for each computation.
+
+Local inference also makes the computational cost of context management
+observable. Using llama.cpp, server-side prefill timings provide a way
+to measure the cost of modifying an existing context rather than relying
+only on theoretical token counts.
+
+A larger context window increases the amount of information that can
+be made available, but does not necessarily mean that all of it is
+useful for every request. Prefix caching~\cite{anthropic2024caching}
+reduces the cost of processing repeated prefixes, but does not remove
+the context-window constraint. Furthermore, modifying an earlier part
+of the context can invalidate the cached suffix and require additional
+prefill computation.
+
+The evaluation therefore measures both the benefits and costs of
+context projection: a 99.9\% cache-read rate on a session containing
+far more input tokens than the available context window, and the
+re-prefill cost associated with modifying the middle of the context.
+The proposed mechanism provides another way to address this pressure:
+retain the complete session history while dynamically controlling
+what is visible to the model, with the ability to recover previously
+omitted information.
+
+\paragraph{Roadmap.}
+
+\S\ref{sec:background} establishes the terminology and conceptual
+foundations. \S\ref{sec:related} and \S\ref{sec:approaches} position
+the approach relative to existing systems and context-management
+techniques. \S\ref{sec:design} and \S\ref{sec:implementation}
+describe the mechanism and its implementation. \S\ref{sec:evaluation}
+presents the measurements, while \S\ref{sec:discussion} discusses
+their interpretation and limitations. Finally,
+\S\ref{sec:outlook} explores the possibilities opened by
+model-controlled context projection.
